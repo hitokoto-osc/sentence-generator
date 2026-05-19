@@ -1,0 +1,7 @@
+/target
+target/
+data/init.lock
+data/sentences/
+.env
+.claude/
+.serena/
