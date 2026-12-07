@@ -81,4 +81,4 @@ pnpm lint:bindings
 
 ## License
 
-MIT（沿用本仓库 v2 原有声明）。
+Apache-2.0，与 Go 原版一致，见 [LICENSE](LICENSE)。
