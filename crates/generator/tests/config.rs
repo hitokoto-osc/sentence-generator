@@ -1,191 +1,151 @@
-use std::{
-    path::Path,
-    sync::{Mutex, OnceLock},
-};
+use hitokoto_sentence_generator::config::{ConfigError, DbDriver, GitDriver, loader};
+use secrecy::ExposeSecret as _;
+use std::{fs, path::Path};
 
-use hitokoto_sentence_generator::config::{DbDriver, GitDriver, loader::load};
-
-fn env_lock() -> std::sync::MutexGuard<'static, ()> {
-    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-    LOCK.get_or_init(|| Mutex::new(())).lock().unwrap()
-}
-
-#[test]
-fn loads_env_only_config() {
-    let _guard = env_lock();
-    reset_env();
-    set_required_env();
-
-    let config = load(None).unwrap();
-
-    assert_eq!(config.core_interval, 30);
-    assert_eq!(config.db_driver, DbDriver::Mysql);
-    assert_eq!(config.git_driver, GitDriver::Ssh);
-    assert_eq!(config.db_category_table, "hitokoto_categories");
-    assert_eq!(config.db_sentence_table, "hitokoto_sentence");
-
-    reset_env();
-}
-
-#[test]
-fn loads_flat_toml_config() {
-    let _guard = env_lock();
-    reset_env();
-
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("config.toml");
-    std::fs::write(&path, flat_toml()).unwrap();
-
-    let config = load(Some(Path::new(&path))).unwrap();
-
-    assert_eq!(config.core_interval, 90);
-    assert_eq!(config.db_driver, DbDriver::Postgres);
-    assert_eq!(config.db_port, 5432);
-
-    reset_env();
-}
-
-#[test]
-fn loads_nested_compat_toml_config() {
-    let _guard = env_lock();
-    reset_env();
-
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("config.toml");
-    std::fs::write(
-        &path,
-        r#"
-[core]
-interval = 120
-workdir = "./data/sentences"
-remote_repository = "git@example.com:org/repo.git"
-
-[database]
-driver = "mysql"
-host = "127.0.0.1"
-port = 3306
-user = "root"
-password = ""
-database = "hitokoto"
-category_table_name = "hitokoto_categories"
-sentences_table_name = "hitokoto_sentence"
-
+const CONFIG: &str = r#"
+[Core]
+Interval=90
+Workdir="./data/sentences"
+Remote_Repository="git@example.com:org/repo.git"
+[DATABASE]
+Driver="mysql"
+Host="127.0.0.1"
+Port="3306"
+User="root"
+Password=""
+Database="hitokoto"
+Category_Table_Name="hitokoto_categories"
+Sentences_Table_Name="hitokoto_sentence"
 [git]
-name = "Hitokoto Bot"
-email = "bot@example.com"
-branch = "master"
-driver = "ssh"
-
+Name="Hitokoto Bot"
+email="bot@example.com"
+branch="master"
+driver="ssh"
 [git.ssh]
-user = "git"
-"#,
+private_key=""
+"#;
+
+fn env(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+    pairs
+        .iter()
+        .map(|(k, v)| (format!("SENTENCE_GENERATOR_{k}"), v.to_string()))
+        .collect()
+}
+
+#[test]
+fn nested_case_insensitive_and_string_port() {
+    let c = loader::from_sources(CONFIG, []).unwrap();
+    assert_eq!(c.core.interval, 90);
+    assert_eq!(c.database.port, 3306);
+    assert_eq!(c.database.driver, DbDriver::Mysql);
+    assert_eq!(c.database.sentences_table_name, "hitokoto_sentence");
+    assert_eq!(c.git.driver, GitDriver::Ssh);
+    assert_eq!(c.git.name, "Hitokoto Bot");
+    assert_eq!(c.core.max_failures, 5);
+    assert_eq!(c.database.record_profile, "legacy");
+}
+
+#[test]
+fn only_env() {
+    let c = loader::from_sources(
+        "",
+        env(&[
+            ("CORE_WORKDIR", "./data/sentences"),
+            ("CORE_REMOTE_REPOSITORY", "file:///repo"),
+            ("DATABASE_HOST", "localhost"),
+            ("DATABASE_PORT", "5432"),
+            ("DATABASE_DRIVER", "postgres"),
+            ("DATABASE_USER", "test"),
+            ("DATABASE_DATABASE", "test"),
+            ("DATABASE_CATEGORY_TABLE_NAME", "cats"),
+            ("DATABASE_SENTENCES_TABLE_NAME", "sentences"),
+            ("GIT_NAME", "bot"),
+            ("GIT_EMAIL", "bot@example.com"),
+            ("GIT_BRANCH", "master"),
+            ("GIT_DRIVER", "http"),
+            ("GIT_HTTP_USER", "test"),
+            ("GIT_HTTP_PASSWORD", "synthetic"),
+        ]),
     )
     .unwrap();
-
-    let config = load(Some(Path::new(&path))).unwrap();
-
-    assert_eq!(config.core_interval, 120);
-    assert_eq!(config.db_driver, DbDriver::Mysql);
-    assert_eq!(config.git_driver, GitDriver::Ssh);
-    assert_eq!(config.db_category_table, "hitokoto_categories");
-
-    reset_env();
+    assert_eq!(c.core.interval, 1800);
+    assert_eq!(c.database.driver, DbDriver::Postgres);
+    assert_eq!(c.git.http.password.expose_secret(), "synthetic");
 }
 
 #[test]
-fn cli_config_path_overrides_default_config() {
-    let _guard = env_lock();
-    reset_env();
+fn env_overrides_toml() {
+    let c = loader::from_sources(
+        CONFIG,
+        env(&[
+            ("DATABASE_PORT", "5432"),
+            ("DATABASE_DRIVER", "postgres"),
+            ("GIT_SSH_PRIVATE_KEY", "synthetic\nline"),
+            ("CORE_INTERVAL", "30"),
+        ]),
+    )
+    .unwrap();
+    assert_eq!(c.database.port, 5432);
+    assert_eq!(c.database.driver, DbDriver::Postgres);
+    assert_eq!(c.core.interval, 30);
+    assert_eq!(c.git.ssh.private_key.expose_secret(), "synthetic\nline");
+}
 
+#[test]
+fn path_priority_and_integer_port() {
     let dir = tempfile::tempdir().unwrap();
-    let explicit = dir.path().join("explicit.toml");
-    std::fs::write(&explicit, flat_toml()).unwrap();
-
-    let config = load(Some(Path::new(&explicit))).unwrap();
-
-    assert_eq!(config.core_interval, 90);
-
-    reset_env();
-}
-
-fn set_required_env() {
-    set("SENTENCE_GENERATOR_CORE_INTERVAL", "30");
-    set("SENTENCE_GENERATOR_CORE_WORKDIR", "./data/sentences");
-    set(
-        "SENTENCE_GENERATOR_CORE_REMOTE_REPOSITORY",
-        "git@example.com:org/repo.git",
+    fs::create_dir(dir.path().join("data")).unwrap();
+    fs::write(
+        dir.path().join("data/config.toml"),
+        CONFIG.replace("Interval=90", "Interval=60"),
+    )
+    .unwrap();
+    assert_eq!(
+        loader::load_from(dir.path(), None, [])
+            .unwrap()
+            .core
+            .interval,
+        60
     );
-    set("SENTENCE_GENERATOR_DB_DRIVER", "mysql");
-    set("SENTENCE_GENERATOR_DB_HOST", "127.0.0.1");
-    set("SENTENCE_GENERATOR_DB_PORT", "3306");
-    set("SENTENCE_GENERATOR_DB_USER", "root");
-    set("SENTENCE_GENERATOR_DB_PASSWORD", "");
-    set("SENTENCE_GENERATOR_DB_DATABASE", "hitokoto");
-    set(
-        "SENTENCE_GENERATOR_DB_CATEGORY_TABLE",
-        "hitokoto_categories",
+    fs::write(
+        dir.path().join("config.toml"),
+        CONFIG.replace("Port=\"3306\"", "Port=3307"),
+    )
+    .unwrap();
+    assert_eq!(
+        loader::load_from(dir.path(), None, [])
+            .unwrap()
+            .database
+            .port,
+        3307
     );
-    set("SENTENCE_GENERATOR_DB_SENTENCE_TABLE", "hitokoto_sentence");
-    set("SENTENCE_GENERATOR_GIT_NAME", "Hitokoto Bot");
-    set("SENTENCE_GENERATOR_GIT_EMAIL", "bot@example.com");
-    set("SENTENCE_GENERATOR_GIT_BRANCH", "master");
-    set("SENTENCE_GENERATOR_GIT_DRIVER", "ssh");
-    set("SENTENCE_GENERATOR_GIT_SSH_USER", "git");
+    fs::write(
+        dir.path().join("explicit.toml"),
+        CONFIG.replace("Interval=90", "Interval=42"),
+    )
+    .unwrap();
+    assert_eq!(
+        loader::load_from(dir.path(), Some(Path::new("explicit.toml")), [])
+            .unwrap()
+            .core
+            .interval,
+        42
+    );
 }
 
-fn reset_env() {
-    for key in [
-        "SENTENCE_GENERATOR_CORE_INTERVAL",
-        "SENTENCE_GENERATOR_CORE_WORKDIR",
-        "SENTENCE_GENERATOR_CORE_REMOTE_REPOSITORY",
-        "SENTENCE_GENERATOR_DB_DRIVER",
-        "SENTENCE_GENERATOR_DB_HOST",
-        "SENTENCE_GENERATOR_DB_PORT",
-        "SENTENCE_GENERATOR_DB_USER",
-        "SENTENCE_GENERATOR_DB_PASSWORD",
-        "SENTENCE_GENERATOR_DB_DATABASE",
-        "SENTENCE_GENERATOR_DB_CATEGORY_TABLE",
-        "SENTENCE_GENERATOR_DB_SENTENCE_TABLE",
-        "SENTENCE_GENERATOR_GIT_NAME",
-        "SENTENCE_GENERATOR_GIT_EMAIL",
-        "SENTENCE_GENERATOR_GIT_BRANCH",
-        "SENTENCE_GENERATOR_GIT_DRIVER",
-        "SENTENCE_GENERATOR_GIT_SSH_USER",
-        "SENTENCE_GENERATOR_GIT_SSH_PRIVATE_KEY",
-        "SENTENCE_GENERATOR_GIT_SSH_PASSWORD",
-        "SENTENCE_GENERATOR_GIT_HTTP_USER",
-        "SENTENCE_GENERATOR_GIT_HTTP_PASSWORD",
-        "SENTENCE_GENERATOR_DB_CHARSET",
-    ] {
-        unsafe {
-            std::env::remove_var(key);
-        }
-    }
-}
-
-fn set(key: &str, value: &str) {
-    unsafe {
-        std::env::set_var(key, value);
-    }
-}
-
-fn flat_toml() -> &'static str {
-    r#"
-core_interval = 90
-core_workdir = "./data/sentences"
-core_remote_repository = "git@example.com:org/repo.git"
-db_driver = "postgres"
-db_host = "127.0.0.1"
-db_port = 5432
-db_user = "postgres"
-db_password = ""
-db_database = "hitokoto"
-db_category_table = "hitokoto_categories"
-db_sentence_table = "hitokoto_sentence"
-git_name = "Hitokoto Bot"
-git_email = "bot@example.com"
-git_branch = "master"
-git_driver = "ssh"
-git_ssh_user = "git"
-"#
+#[test]
+fn missing_and_invalid_required_fields() {
+    assert!(matches!(
+        loader::from_sources("", []),
+        Err(ConfigError::Field { .. })
+    ));
+    assert!(
+        matches!(loader::from_sources(CONFIG,env(&[("DATABASE_PORT","not a number")])),Err(ConfigError::Field { field }) if field == "database.port")
+    );
+    assert!(matches!(
+        loader::from_sources(CONFIG, env(&[("CORE_MAX_FAILURES", "0")])),
+        Err(ConfigError::NonPositive {
+            field: "core.max_failures"
+        })
+    ));
 }

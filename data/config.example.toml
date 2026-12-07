@@ -1,28 +1,32 @@
-core_interval = 1800
-core_workdir = "./data/sentences"
-core_remote_repository = "git@github.com:hitokoto-osc/hitokoto-sentence-generator.git"
+[database]
+driver = "mysql" # mysql or postgres
+host = "127.0.0.1"
+port = "3306"
+user = "root"
+password = ""
+database = "hitokoto"
+charset = "utf8mb4"
+category_table_name = "hitokoto_categories"
+sentences_table_name = "hitokoto_sentence"
+record_profile = "legacy"
 
-db_driver = "mysql"
-db_host = "127.0.0.1"
-db_port = 3306
-db_user = "root"
-db_password = ""
-db_database = "hitokoto"
-db_charset = "utf8mb4"
-db_category_table = "hitokoto_categories"
-db_sentence_table = "hitokoto_sentence"
+[core]
+workdir = "./data/sentences"
+remote_repository = "git@github.com:hitokoto-osc/sentences-bundle.git"
+interval = 1800
+max_failures = 5
 
-# PostgreSQL example:
-# db_driver = "postgres"
-# db_port = 5432
-# db_charset = ""
+[git]
+Name = "Hitokoto Bot"
+email = "bot@example.invalid"
+branch = "master"
+driver = "ssh" # ssh or http
 
-git_name = "Elf Yamada"
-git_email = "a632079@live.com"
-git_branch = "master"
-git_driver = "ssh"
-git_ssh_user = "git"
-git_ssh_private_key = ""
-git_ssh_password = ""
-git_http_user = ""
-git_http_password = ""
+[git.ssh]
+private_key = ""
+password = ""
+user = "git"
+
+[git.http]
+user = ""
+password = ""

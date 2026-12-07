@@ -1,71 +1,51 @@
 pub mod pipeline;
 
-use std::{collections::BTreeMap, time::Duration};
+use std::time::Duration;
 
-use tokio::time::sleep;
-use vfs::VfsPath;
+use crate::{ctx::AppContext, error::Result, util::time::timestamp_millis};
 
-use crate::{
-    bundle::{
-        category::CategoryUnitCollection,
-        io::{read_category_list, read_category_sentences, read_version_json},
-        sentence::BundleSentenceCollection,
-        version::VersionData,
-    },
-    ctx::AppContext,
-    error::Result,
-};
-
-pub use pipeline::run_once;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TaskState {
-    pub version: VersionData,
-    pub categories: CategoryUnitCollection,
-    pub sentences: BTreeMap<String, BundleSentenceCollection>,
-    pub sentence_count: usize,
-}
-
-impl TaskState {
-    pub fn load(workdir: &VfsPath) -> Result<Self> {
-        let version_path = workdir.join("version.json")?;
-        if !version_path.exists()? {
-            return Ok(Self {
-                version: VersionData::default_initial(),
-                categories: Vec::new(),
-                sentences: BTreeMap::new(),
-                sentence_count: 0,
-            });
+async fn shutdown() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        match signal(SignalKind::terminate()) {
+            Ok(mut term) => {
+                tokio::select! { _ = tokio::signal::ctrl_c() => {}, _ = term.recv() => {} }
+            }
+            Err(_) => {
+                let _ = tokio::signal::ctrl_c().await;
+            }
         }
-
-        let version = read_version_json(workdir)?;
-        let categories = read_category_list(workdir, &version)?;
-        let mut sentences = BTreeMap::new();
-        let mut sentence_count = 0usize;
-
-        for category in &categories {
-            let collection = read_category_sentences(workdir, category)?;
-            sentence_count += collection.len();
-            sentences.insert(category.category.key.clone(), collection);
-        }
-
-        Ok(Self {
-            version,
-            categories,
-            sentences,
-            sentence_count,
-        })
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = tokio::signal::ctrl_c().await;
     }
 }
 
-pub async fn run_start_loop(ctx: &AppContext, interval: u64) -> Result<()> {
-    let mut state = TaskState::load(&ctx.bundle_fs)?;
-    let interval = Duration::from_secs(interval);
-
+pub async fn run_start_loop(ctx: &AppContext, once: bool, no_push: bool) -> Result<()> {
+    let mut stop = tokio::spawn(shutdown());
+    if once {
+        let result = pipeline::run_once(ctx, no_push, timestamp_millis()).await;
+        stop.abort();
+        return result.map(|_| ());
+    }
+    let mut failures = 0;
     loop {
-        if let Err(err) = run_once(ctx, &mut state).await {
-            tracing::error!(error = %err, "Task execution failed, will retry in next loop");
+        match pipeline::run_once(ctx, no_push, timestamp_millis()).await {
+            Ok(_) => failures = 0,
+            Err(error) => {
+                failures += 1;
+                tracing::error!(%error, failures, "Task execution failed");
+                if failures >= ctx.config.core.max_failures {
+                    stop.abort();
+                    return Err(error);
+                }
+            }
         }
-        sleep(interval).await;
+        tokio::select! {
+            _ = &mut stop => return Ok(()),
+            _ = tokio::time::sleep(Duration::from_secs(ctx.config.core.interval)) => {}
+        }
     }
 }

@@ -1,62 +1,31 @@
-use std::collections::HashSet;
+use std::{collections::HashMap, hash::Hash};
 
-use crate::{
-    bundle::{
-        category::CategoryUnitCollection,
-        hash::{category_hash, sentence_hash},
-        sentence::BundleSentenceCollection,
-    },
-    error::Result,
-};
+use hitokoto_bundle_schema::v1::{Categories, Category, Sentences};
 
-pub fn compare_and_update_categories(
-    local: &mut CategoryUnitCollection,
-    remote: &CategoryUnitCollection,
-) -> Result<bool> {
-    if local.len() != remote.len() {
-        *local = remote.clone();
-        return Ok(true);
+fn multiset<T: Eq + Hash>(values: impl IntoIterator<Item = T>) -> HashMap<T, usize> {
+    let mut counts = HashMap::new();
+    for value in values {
+        *counts.entry(value).or_insert(0) += 1;
     }
-
-    let local_hashes = local.iter().map(category_hash).collect::<HashSet<_>>();
-    let matched = remote
-        .iter()
-        .filter(|category| local_hashes.contains(&category_hash(category)))
-        .count();
-
-    if matched != remote.len() {
-        *local = remote.clone();
-        Ok(true)
-    } else {
-        Ok(false)
-    }
+    counts
+}
+fn category_fingerprint(c: &Category) -> (u32, &str, &str, &str, &str) {
+    (c.id, &c.name, &c.desc, &c.key, &c.path)
 }
 
-pub fn compare_and_update_category_sentences(
-    local: &mut BundleSentenceCollection,
-    remote: &BundleSentenceCollection,
-) -> Result<bool> {
-    if local.len() != remote.len() {
-        *local = remote.clone();
-        return Ok(true);
+pub fn compare_and_update_categories(local: &mut Categories, remote: &Categories) -> bool {
+    if multiset(local.iter().map(category_fingerprint))
+        == multiset(remote.iter().map(category_fingerprint))
+    {
+        return false;
     }
-
-    let mut local_hashes = HashSet::with_capacity(local.len());
-    for sentence in local.iter() {
-        local_hashes.insert(sentence_hash(sentence)?);
+    local.clone_from(remote);
+    true
+}
+pub fn compare_and_update_category_sentences(local: &mut Sentences, remote: &Sentences) -> bool {
+    if multiset(local.iter()) == multiset(remote.iter()) {
+        return false;
     }
-
-    let mut matched = 0usize;
-    for sentence in remote.iter() {
-        if local_hashes.contains(&sentence_hash(sentence)?) {
-            matched += 1;
-        }
-    }
-
-    if matched != remote.len() {
-        *local = remote.clone();
-        Ok(true)
-    } else {
-        Ok(false)
-    }
+    local.clone_from(remote);
+    true
 }

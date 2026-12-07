@@ -1,34 +1,22 @@
+use vfs::{PhysicalFS, VfsPath};
+
 use crate::{
     bundle::io::read_version_json,
-    ctx::AppContext,
+    config::AppConfig,
     error::Result,
-    git::{GitAuth, GitSignature},
+    git::{GitAuth, GitCli, GitSignature},
 };
-
-pub async fn run(ctx: &AppContext) -> Result<()> {
-    let auth = GitAuth::from_config(&ctx.config)?;
-    let signature = GitSignature::from_config(&ctx.config);
-    let version = read_version_json(&ctx.bundle_fs)?.bundle_version;
-
-    tracing::info!(version = %version, "Commit changes");
-    ctx.git.add_all_commit(
-        &ctx.config.core_workdir,
-        &format!("build: v{version}"),
-        &signature,
-    )?;
-
-    tracing::info!(version = %version, "Create release tag");
-    ctx.git.annotated_tag(
-        &ctx.config.core_workdir,
-        &format!("v{version}"),
-        &format!("release v{version}"),
-        &signature,
-    )?;
-
-    tracing::info!("Push commits and tags");
-    ctx.git
-        .push_commits_and_tags(&ctx.config.core_workdir, &auth)?;
-
-    tracing::info!("Do release successfully");
+pub async fn run(config: &AppConfig, git: &GitCli) -> Result<()> {
+    let fs = VfsPath::new(PhysicalFS::new(&config.core.workdir));
+    let version = read_version_json(&fs)?;
+    git.release(
+        &config.core.workdir,
+        &config.git.branch,
+        &version.bundle_version,
+        &GitSignature::from(&config.git),
+        &GitAuth::from(&config.git),
+    )
+    .await?;
+    tracing::info!("Release completed");
     Ok(())
 }

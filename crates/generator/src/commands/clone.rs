@@ -1,16 +1,16 @@
-use crate::{ctx::AppContext, error::Result, git::GitAuth};
-
-pub async fn run(ctx: &AppContext) -> Result<()> {
-    let auth = GitAuth::from_config(&ctx.config)?;
-    tracing::info!(
-        repository = %ctx.config.core_remote_repository,
-        "Start clone repository"
-    );
-    ctx.git.clone_repo(
-        &ctx.config.core_remote_repository,
-        &ctx.config.core_workdir,
-        &auth,
-    )?;
+use crate::{
+    config::AppConfig,
+    error::Result,
+    git::{GitAuth, GitCli},
+};
+pub async fn run(config: &AppConfig, git: &GitCli) -> Result<()> {
+    git.clone_repo(
+        &config.core.remote_repository,
+        &config.core.workdir,
+        &config.git.branch,
+        &GitAuth::from(&config.git),
+    )
+    .await?;
     tracing::info!("Clone repository successfully");
     Ok(())
 }

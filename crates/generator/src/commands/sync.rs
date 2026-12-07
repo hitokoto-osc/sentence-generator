@@ -1,10 +1,15 @@
-use crate::{ctx::AppContext, error::Result, git::GitAuth};
-
-pub async fn run(ctx: &AppContext) -> Result<()> {
-    let auth = GitAuth::from_config(&ctx.config)?;
-    tracing::info!("Open local repository");
-    ctx.git
-        .sync_hard_reset(&ctx.config.core_workdir, &ctx.config.git_branch, &auth)?;
+use crate::{
+    config::AppConfig,
+    error::Result,
+    git::{GitAuth, GitCli},
+};
+pub async fn run(config: &AppConfig, git: &GitCli) -> Result<()> {
+    git.sync(
+        &config.core.workdir,
+        &config.git.branch,
+        &GitAuth::from(&config.git),
+    )
+    .await?;
     tracing::info!("Sync repository successfully");
     Ok(())
 }

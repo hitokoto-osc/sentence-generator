@@ -1,49 +1,34 @@
-pub mod gix_backend;
-pub mod ssh_env;
+mod auth;
+mod cli;
 
-use std::path::Path;
+use crate::config::Git;
+pub use auth::GitAuth;
+pub use cli::GitCli;
+use snafu::Snafu;
 
-use secrecy::SecretString;
-
-use crate::{
-    config::{AppConfig, GitDriver},
-    error::{HitokotoError, Result},
-};
-
-#[derive(Debug, Clone)]
-pub enum GitAuth {
-    Ssh {
-        user: String,
-        private_key_pem: Option<SecretString>,
-        passphrase: Option<SecretString>,
+#[derive(Debug, Snafu)]
+pub enum GitError {
+    #[snafu(display("cannot run git {op}: {source}"))]
+    Spawn {
+        op: &'static str,
+        source: std::io::Error,
     },
-    HttpBasic {
-        username: String,
-        password: SecretString,
+    #[snafu(display("git {op} failed ({status:?}): {stderr}"))]
+    Command {
+        op: &'static str,
+        status: Option<i32>,
+        stderr: String,
     },
-}
-
-impl GitAuth {
-    pub fn from_config(config: &AppConfig) -> Result<Self> {
-        match &config.git_driver {
-            GitDriver::Ssh => Ok(Self::Ssh {
-                user: config
-                    .git_ssh_user
-                    .clone()
-                    .unwrap_or_else(|| "git".to_string()),
-                private_key_pem: config.git_ssh_private_key.clone(),
-                passphrase: config.git_ssh_password.clone(),
-            }),
-            GitDriver::Http => Ok(Self::HttpBasic {
-                username: config.git_http_user.clone().ok_or_else(|| {
-                    HitokotoError::Config("git_http_user is required for http git auth".into())
-                })?,
-                password: config.git_http_password.clone().ok_or_else(|| {
-                    HitokotoError::Config("git_http_password is required for http git auth".into())
-                })?,
-            }),
-        }
-    }
+    #[snafu(display("git 2.31 or newer is required"))]
+    Version,
+    #[snafu(display("git URL must not contain embedded credentials"))]
+    CredentialsInUrl,
+    #[snafu(display("invalid SSH private key or passphrase"))]
+    PrivateKey,
+    #[snafu(display("cannot prepare temporary SSH identity: {source}"))]
+    IdentityFile { source: std::io::Error },
+    #[snafu(display("git branch or release tag is invalid"))]
+    InvalidRef,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,34 +37,11 @@ pub struct GitSignature {
     pub email: String,
 }
 
-impl GitSignature {
-    pub fn from_config(config: &AppConfig) -> Self {
+impl From<&Git> for GitSignature {
+    fn from(config: &Git) -> Self {
         Self {
-            name: config.git_name.clone(),
-            email: config.git_email.clone(),
+            name: config.name.clone(),
+            email: config.email.clone(),
         }
     }
-}
-
-pub trait GitClient: Send + Sync {
-    fn clone_repo(&self, url: &str, dest: &Path, auth: &GitAuth) -> Result<()>;
-    fn sync_hard_reset(&self, workdir: &Path, branch: &str, auth: &GitAuth) -> Result<()>;
-    fn add_all_commit(
-        &self,
-        workdir: &Path,
-        message: &str,
-        sig: &GitSignature,
-    ) -> Result<gix::ObjectId>;
-    fn annotated_tag(
-        &self,
-        workdir: &Path,
-        tag: &str,
-        message: &str,
-        sig: &GitSignature,
-    ) -> Result<gix::ObjectId>;
-    fn push_commits_and_tags(&self, workdir: &Path, auth: &GitAuth) -> Result<()>;
-}
-
-pub fn build() -> Box<dyn GitClient> {
-    Box::new(gix_backend::GixGitClient)
 }

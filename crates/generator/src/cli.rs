@@ -5,14 +5,19 @@ use clap::{Parser, Subcommand};
 #[derive(Debug, Parser)]
 #[command(
     name = "generator",
-    version = env!("CARGO_PKG_VERSION"),
+    version = env!("BUILD_VERSION"),
     about = "A lightweight and swift hitokoto sentences generator tool."
 )]
 pub struct Cli {
-    #[arg(long, global = true, value_name = "PATH")]
+    #[arg(
+        long,
+        global = true,
+        value_name = "PATH",
+        help = "config file (default is ./config.toml)"
+    )]
     pub config: Option<PathBuf>,
 
-    #[arg(short = 'D', long, global = true)]
+    #[arg(short = 'D', long, global = true, help = "program debug mode")]
     pub debug: bool,
 
     #[command(subcommand)]
@@ -22,7 +27,12 @@ pub struct Cli {
 #[derive(Debug, Clone, Subcommand)]
 pub enum Commands {
     #[command(about = "start generator task")]
-    Start,
+    Start {
+        #[arg(long)]
+        once: bool,
+        #[arg(long, requires = "once")]
+        no_push: bool,
+    },
 
     #[command(about = "clone sentences repository")]
     Clone,

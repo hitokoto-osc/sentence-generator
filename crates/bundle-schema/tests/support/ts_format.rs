@@ -1,9 +1,10 @@
+use std::borrow::Cow;
+
 use specta::{
     Format, FormatError, Type, Types,
     datatype::{DataType, Primitive},
 };
 use specta_util::Remapper;
-use std::borrow::Cow;
 
 // Protocol milliseconds are well within JS's safe integer range.
 pub struct TsFormat(Remapper);
@@ -27,4 +28,3 @@ impl Format for TsFormat {
         Ok(Cow::Owned(self.0.remap_dt(dt.into_owned())))
     }
 }
-

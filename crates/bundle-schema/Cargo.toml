@@ -13,10 +13,7 @@ schemars.workspace = true
 [dev-dependencies]
 specta-typescript.workspace = true
 specta-jsonschema = "0.0.6"
-sea-orm = { workspace = true, features = ["macros", "sqlx-sqlite", "sqlx-mysql", "with-time", "runtime-tokio-rustls"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 specta-serde = "=0.0.15"
 
-time = { version = "0.3", features = ["formatting"] }
 specta-util = "=0.0.15"
 jsonschema = { version = "0.64", default-features = false }

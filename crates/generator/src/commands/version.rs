@@ -5,8 +5,8 @@ Version: {}\n\
 Build Time: {}\n\
 Git Tag: {}\n\
 Commit Time: {}\n\
-Powered by: rustc {} on {}({})",
-        env!("CARGO_PKG_VERSION"),
+Powered by: {} on {}({})",
+        env!("BUILD_VERSION"),
         option_env!("BUILD_TIME").unwrap_or("unknown"),
         option_env!("GIT_TAG").unwrap_or("unknown"),
         option_env!("COMMIT_TIME").unwrap_or("unknown"),

@@ -1,95 +1,56 @@
-use semver::Version;
-use serde::{Deserialize, Serialize};
+use hitokoto_bundle_schema::v1::{CategoriesRecord, Category, SentenceRecord, VersionData};
+use semver::{BuildMetadata, Prerelease, Version};
 
-use crate::{
-    bundle::category::CategoryUnitCollection,
-    error::{HitokotoError, Result},
-    util::time::timestamp_millis,
-};
+use super::{BundleError, Result};
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CategoriesRecord {
-    pub path: String,
-    pub timestamp: i64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SentenceRecord {
-    pub name: String,
-    pub key: String,
-    pub path: String,
-    pub timestamp: i64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct VersionData {
-    pub protocol_version: String,
-    pub bundle_version: String,
-    pub updated_at: i64,
-    pub categories: CategoriesRecord,
-    pub sentences: Vec<SentenceRecord>,
-}
-
-impl VersionData {
-    pub fn default_initial() -> Self {
-        Self {
-            protocol_version: "1.0.0".to_string(),
-            bundle_version: "1.0.0".to_string(),
-            updated_at: 0,
-            categories: CategoriesRecord {
-                path: "./categories.json".to_string(),
-                timestamp: 0,
-            },
-            sentences: Vec::new(),
-        }
+pub fn initial() -> VersionData {
+    VersionData {
+        protocol_version: "1.0.0".into(),
+        bundle_version: "1.0.0".into(),
+        updated_at: 0,
+        categories: CategoriesRecord {
+            path: "./categories.json".into(),
+            timestamp: 0,
+        },
+        sentences: Vec::new(),
     }
-
-    pub fn step_patch(&mut self) -> Result<()> {
-        let mut version = Version::parse(&self.bundle_version)
-            .map_err(|err| HitokotoError::Other(format!("parse bundle version: {err}")))?;
-        version.patch += 1;
-        version.pre = semver::Prerelease::EMPTY;
-        version.build = semver::BuildMetadata::EMPTY;
-        self.bundle_version = version.to_string();
-        Ok(())
-    }
-
-    pub fn update_categories_record(&mut self, categories: &CategoryUnitCollection) {
-        let timestamp = timestamp_millis();
-        let mut next = Vec::with_capacity(categories.len());
-
-        for category in categories {
-            match self.sentences.iter().find(|unit| {
-                unit.key == category.category.key
-                    && unit.name == category.category.name
-                    && unit.path == category.path
-            }) {
-                Some(existing) => next.push(existing.clone()),
-                None => next.push(SentenceRecord {
-                    name: category.category.name.clone(),
-                    key: category.category.key.clone(),
+}
+pub fn step_patch(version: &mut VersionData) -> Result<()> {
+    let mut next = Version::parse(&version.bundle_version)?;
+    next.patch = next
+        .patch
+        .checked_add(1)
+        .ok_or(BundleError::VersionOverflow)?;
+    next.pre = Prerelease::EMPTY;
+    next.build = BuildMetadata::EMPTY;
+    version.bundle_version = next.to_string();
+    Ok(())
+}
+pub fn update_categories_record(version: &mut VersionData, categories: &[Category], now: i64) {
+    version.sentences = categories
+        .iter()
+        .map(|category| {
+            version
+                .sentences
+                .iter()
+                .find(|r| {
+                    r.key == category.key && r.name == category.name && r.path == category.path
+                })
+                .cloned()
+                .unwrap_or_else(|| SentenceRecord {
+                    name: category.name.clone(),
+                    key: category.key.clone(),
                     path: category.path.clone(),
-                    timestamp,
-                }),
-            }
-        }
-
-        self.sentences = next;
-        self.categories.timestamp = timestamp;
-        self.updated_at = timestamp;
+                    timestamp: now,
+                })
+        })
+        .collect();
+    version.categories.timestamp = now;
+    version.updated_at = now;
+}
+pub fn update_sentence_record(version: &mut VersionData, key: &str, now: i64) {
+    if let Some(record) = version.sentences.iter_mut().find(|r| r.key == key) {
+        record.timestamp = now;
     }
-
-    pub fn update_sentence_record(&mut self, key: &str) -> Result<()> {
-        let timestamp = timestamp_millis();
-        let unit = self
-            .sentences
-            .iter_mut()
-            .find(|unit| unit.key == key)
-            .ok_or_else(|| {
-                HitokotoError::Other(format!("the key {key} does not exist in version data"))
-            })?;
-        unit.timestamp = timestamp;
-        self.updated_at = timestamp;
-        Ok(())
-    }
+    version.updated_at = now;
 }

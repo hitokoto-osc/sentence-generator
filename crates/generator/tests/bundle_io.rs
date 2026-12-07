@@ -1,64 +1,77 @@
+#[path = "support/bundle.rs"]
+mod fixtures;
+use fixtures::{category, sentence};
+use hitokoto_sentence_generator::bundle::{BundleError, io, state::BundleState, version};
 use vfs::{MemoryFS, VfsPath};
 
-use hitokoto_sentence_generator::{
-    bundle::{
-        category::CategoryUnit,
-        io::{
-            read_category_list, read_category_sentences, read_version_json, write_pretty_json,
-            write_version_json,
-        },
-        sentence::BundleSentence,
-        version::VersionData,
-    },
-    db::models::{Category, Sentence},
-};
-use time::OffsetDateTime;
+#[test]
+fn bundle_roundtrip() {
+    let root = VfsPath::new(MemoryFS::new());
+    let categories = vec![category(1, "a", "Anime")];
+    let mut version = version::initial();
+    version::update_categories_record(&mut version, &categories, 123);
+    version::step_patch(&mut version).unwrap();
+    let state = BundleState {
+        version,
+        categories,
+        sentences: [("a".into(), vec![sentence(1, "a", "hello <>&😀")])].into(),
+    };
+    state.write(&root).unwrap();
+    assert_eq!(BundleState::load(&root).unwrap(), state);
+    let text = root
+        .join("sentences/a.json")
+        .unwrap()
+        .read_to_string()
+        .unwrap();
+    assert!(text.contains("hello \\u003c\\u003e\\u0026😀"));
+    assert!(!text.ends_with('\n'));
+}
 
 #[test]
-fn round_trips_version_categories_and_sentences() {
-    let workdir = VfsPath::new(MemoryFS::new());
-    workdir.join("sentences").unwrap().create_dir_all().unwrap();
+fn reject_path_traversal() {
+    let root = VfsPath::new(MemoryFS::new());
+    for path in [
+        "../outside.json",
+        "./../outside.json",
+        "/outside.json",
+        "..\\outside.json",
+    ] {
+        assert!(matches!(
+            io::resolve_bundle_path(&root, path),
+            Err(BundleError::Path { .. })
+        ));
+    }
+}
 
-    let mut version = VersionData::default_initial();
-    let categories = vec![CategoryUnit::from(category("a"))];
-    let sentences = vec![BundleSentence::from(sentence("a", "hello 世界"))];
-    version.update_categories_record(&categories);
-
-    write_version_json(&workdir, &version).unwrap();
-    write_pretty_json(&workdir.join("categories.json").unwrap(), &categories).unwrap();
-    write_pretty_json(&workdir.join("sentences/a.json").unwrap(), &sentences).unwrap();
-
-    assert_eq!(read_version_json(&workdir).unwrap(), version);
-    assert_eq!(read_category_list(&workdir, &version).unwrap(), categories);
+#[cfg(unix)]
+#[test]
+fn physical_permissions_only_change_new_files() {
+    use std::os::unix::fs::PermissionsExt as _;
+    use vfs::PhysicalFS;
+    let dir = tempfile::tempdir().unwrap();
+    let root = VfsPath::new(PhysicalFS::new(dir.path()));
+    let categories = vec![category(1, "a", "Anime")];
+    let mut version = version::initial();
+    version::update_categories_record(&mut version, &categories, 123);
+    let state = BundleState {
+        version,
+        categories,
+        sentences: [("a".into(), vec![sentence(1, "a", "hello")])].into(),
+    };
+    let old = dir.path().join("categories.json");
+    std::fs::write(&old, b"[]").unwrap();
+    std::fs::set_permissions(&old, std::fs::Permissions::from_mode(0o600)).unwrap();
+    state.write_physical(&root, dir.path()).unwrap();
     assert_eq!(
-        read_category_sentences(&workdir, &categories[0]).unwrap(),
-        sentences
+        std::fs::metadata(old).unwrap().permissions().mode() & 0o777,
+        0o600
     );
-}
-
-fn category(key: &str) -> Category {
-    Category {
-        id: 1,
-        name: "Anime".to_string(),
-        desc: "anime category".to_string(),
-        key: key.to_string(),
-        created_at: OffsetDateTime::UNIX_EPOCH,
-        updated_at: OffsetDateTime::UNIX_EPOCH,
-    }
-}
-
-fn sentence(key: &str, hitokoto: &str) -> Sentence {
-    Sentence {
-        id: 1,
-        uuid: "uuid".to_string(),
-        hitokoto: hitokoto.to_string(),
-        r#type: key.to_string(),
-        from: "source".to_string(),
-        from_who: Some("author".to_string()),
-        creator: "creator".to_string(),
-        creator_uid: 1,
-        reviewer: 1,
-        commit_from: "web".to_string(),
-        created_at: "2020-01-01 00:00:00".to_string(),
-    }
+    assert_eq!(
+        std::fs::metadata(dir.path().join("sentences/a.json"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o644
+    );
 }

@@ -13,3 +13,19 @@ Per-round state is loaded from the synchronized disk repository, not retained ac
 - S3: full version.json, categories.json and sentences/a.json from public bundle tag v1.0.1392 round-trip byte-for-byte (fixture files unmodified). Synthetic HTML, U+2028/U+2029 and emoji escape test passes.
 - S4: disposable MySQL 8, global time zone +08:00, TIMESTAMP(6) 2020-05-15 10:52:50.929000. Go driver (original module version) outputs 2020-05-15T10:52:50.929Z. SeaORM/SQLx 0.9.1 defaults to +00:00 and outputs 2020-05-15T02:52:50.929Z. MySqlConnectOptions::timezone(None) retains +08:00 and OffsetDateTime decodes to the identical Go result. PrimitiveDateTime rejects TIMESTAMP. Use OffsetDateTime in legacy records and preserve server session zone. No production database was used.
 
+
+## Implementation details
+
+- The CLI derives live in the binary because Clap generates a broad lint allow
+  incompatible with the library's forbid(clippy::unwrap_used). Both libraries
+  retain forbid; the binary uses deny and handwritten code never unwraps.
+- Database record projections normalize unsigned MySQL and narrower PostgreSQL
+  integers to signed 64-bit values before checked conversion to the protocol's
+  unsigned 32-bit fields. Numeric Unix seconds are read as strings just as Go
+  scanned them into string fields. Test DDL covers unsigned MySQL identifiers.
+- On a disposable fixture, Go upper/db returned a SQL Scan error for NULL into
+  a required string, rather than converting it to empty. LegacyTransformer
+  rejects required NULL fields with the record id and field. Optional from_who
+  remains a required nullable wire key.
+- MySQL and PostgreSQL take a read-only repeatable-read snapshot; SQLite uses
+  its normal read transaction for local tests.
