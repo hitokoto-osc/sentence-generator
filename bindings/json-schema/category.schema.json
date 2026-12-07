@@ -1,0 +1,50 @@
+{
+  "$comment": "Generated from Rust types. Do not edit.",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A bundle category.",
+  "properties": {
+    "created_at": {
+      "description": "RFC3339 creation time.",
+      "format": "date-time",
+      "type": "string"
+    },
+    "desc": {
+      "description": "Category description.",
+      "type": "string"
+    },
+    "id": {
+      "description": "Category identifier.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "key": {
+      "description": "Category key.",
+      "type": "string"
+    },
+    "name": {
+      "description": "Display name.",
+      "type": "string"
+    },
+    "path": {
+      "description": "Relative sentence file path.",
+      "type": "string"
+    },
+    "updated_at": {
+      "description": "RFC3339 last update time.",
+      "format": "date-time",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "desc",
+    "key",
+    "created_at",
+    "updated_at",
+    "path"
+  ],
+  "title": "Category",
+  "type": "object"
+}

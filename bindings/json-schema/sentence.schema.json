@@ -1,0 +1,82 @@
+{
+  "$comment": "Generated from Rust types. Do not edit.",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A sentence in protocol 1.0.0.",
+  "properties": {
+    "commit_from": {
+      "description": "Submission channel.",
+      "type": "string"
+    },
+    "created_at": {
+      "description": "Unix seconds as a decimal string.",
+      "type": "string"
+    },
+    "creator": {
+      "description": "Submitter.",
+      "type": "string"
+    },
+    "creator_uid": {
+      "description": "Submitter identifier.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "from": {
+      "description": "Source work.",
+      "type": "string"
+    },
+    "from_who": {
+      "description": "Source author, or null.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "hitokoto": {
+      "description": "Sentence text.",
+      "type": "string"
+    },
+    "id": {
+      "description": "Sentence identifier.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "length": {
+      "description": "Unicode code point count.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "reviewer": {
+      "description": "Reviewer identifier.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "type": {
+      "description": "Category key.",
+      "type": "string"
+    },
+    "uuid": {
+      "description": "Unique sentence identifier.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "uuid",
+    "hitokoto",
+    "type",
+    "from",
+    "from_who",
+    "creator",
+    "creator_uid",
+    "reviewer",
+    "commit_from",
+    "created_at",
+    "length"
+  ],
+  "title": "Sentence",
+  "type": "object"
+}

@@ -1,31 +1,32 @@
 [database]
-driver="mysql" # MySQL, SQLite, etc. currently just support MySQL.
-host="127.0.0.1"
-port="3306"
-user="root"
-password=""
-database="hitokoto"
-charset= "utf8mb4"
-category_table_name="hitokoto_categories"
-sentences_table_name="hitokoto_sentence"
+driver = "mysql" # mysql or postgres
+host = "127.0.0.1"
+port = "3306"
+user = "root"
+password = ""
+database = "hitokoto"
+charset = "utf8mb4"
+category_table_name = "hitokoto_categories"
+sentences_table_name = "hitokoto_sentence"
+record_profile = "legacy"
 
 [core]
-workdir="./data/sentences"
-remote_repository="git@github.com:hitokoto-osc/hitokoto-sentence-generator.git"
-interval=1800 # sync interval (s)
+workdir = "./data/sentences"
+remote_repository = "git@github.com:hitokoto-osc/sentences-bundle.git"
+interval = 1800
+max_failures = 5
 
 [git]
-Name="Elf Yamada" # Git commit name
-email="a632079@live.com" # Git Commit Email
-branch="master"
-driver="ssh" # ssh or http, accouding to your repository uri
+Name = "Hitokoto Bot"
+email = "bot@example.invalid"
+branch = "master"
+driver = "ssh" # ssh or http
 
 [git.ssh]
-private_key="""
-""" # Here is your ssh private key
-password="" # Here is your private key password
-user="git" # Here is your ssh user, commonly git
+private_key = ""
+password = ""
+user = "git"
 
 [git.http]
-user=""
-password=""
+user = ""
+password = ""

@@ -1,0 +1,82 @@
+name: "[CI] Lint and Test"
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - run: rustup toolchain install nightly --component rustfmt
+
+      - uses: Swatinem/rust-cache@v2.9.3
+
+      - run: cargo +nightly fmt --all --check
+
+      - run: cargo clippy --locked --workspace --all-targets --all-features
+
+      - run: cargo test --locked --workspace --all-features
+
+      - if: runner.os == 'Linux'
+        uses: pnpm/action-setup@v6.1.1
+
+      - if: runner.os == 'Linux'
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - if: runner.os == 'Linux'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - if: runner.os == 'Linux'
+        run: pnpm lint:bindings
+
+      - if: runner.os == 'Linux'
+        run: git diff --exit-code bindings/
+
+  db:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+          MYSQL_ROOT_HOST: "%"
+          MYSQL_DATABASE: hitokoto_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: hitokoto_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d hitokoto_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    env:
+      HITOKOTO_TEST_MYSQL: mysql://root@127.0.0.1:3306/hitokoto_test
+      HITOKOTO_TEST_POSTGRES: postgres://postgres@127.0.0.1:5432/hitokoto_test
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: Swatinem/rust-cache@v2.9.3
+
+      - run: cargo test --locked -p hitokoto-sentence-generator --test mysql_timezone -- --ignored
+
+      - run: cargo test --locked -p hitokoto-sentence-generator --test store_sqlite -- --ignored
