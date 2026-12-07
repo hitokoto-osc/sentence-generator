@@ -5,3 +5,6 @@ data/sentences/
 .env
 .claude/
 .serena/
+node_modules/
+/config.toml
+/data/config.toml

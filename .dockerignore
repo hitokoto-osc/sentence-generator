@@ -1,0 +1,10 @@
+.git
+.claude
+.serena
+target
+**/target
+node_modules
+data/*
+!data/config.example.toml
+.env
+config.toml
