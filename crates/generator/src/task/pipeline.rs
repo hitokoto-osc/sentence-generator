@@ -65,6 +65,7 @@ pub async fn run_once(ctx: &AppContext, no_push: bool, now: i64) -> Result<bool>
         return Ok(false);
     }
     version::step_patch(&mut state.version)?;
+    state.version.protocol_version = "1.0.1".into();
     state.write_physical(&ctx.bundle_fs, workdir)?;
     if !no_push {
         ctx.git

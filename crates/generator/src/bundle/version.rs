@@ -11,6 +11,8 @@ pub fn initial() -> VersionData {
         categories: CategoriesRecord {
             path: "./categories.json".into(),
             timestamp: 0,
+            sha256: None,
+            size: None,
         },
         sentences: Vec::new(),
     }
@@ -42,6 +44,8 @@ pub fn update_categories_record(version: &mut VersionData, categories: &[Categor
                     key: category.key.clone(),
                     path: category.path.clone(),
                     timestamp: now,
+                    sha256: None,
+                    size: None,
                 })
         })
         .collect();

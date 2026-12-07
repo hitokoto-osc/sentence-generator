@@ -30,6 +30,28 @@ pub struct Bundle<S> {
 fn path(value: &str) -> Result<RecordPath<'_>, ParseError> {
     RecordPath::try_from(value).map_err(|_| ParseError::InvalidRecordPath { path: value.into() })
 }
+fn expected_from_record(
+    location: &str,
+    sha256: &Option<String>,
+    size: Option<u64>,
+    supplied: Expected,
+) -> Result<Expected, ParseError> {
+    if sha256
+        .as_ref()
+        .zip(supplied.sha256.as_ref())
+        .is_some_and(|(a, b)| a != b)
+        || size.zip(supplied.size).is_some_and(|(a, b)| a != b)
+    {
+        return Err(ParseError::ConflictingExpected {
+            location: location.into(),
+        });
+    }
+    Ok(Expected {
+        sha256: sha256.clone().or(supplied.sha256),
+        size: size.or(supplied.size),
+    })
+}
+
 async fn read_small<T: DeserializeOwned, B: Stream<Item = Result<Bytes, ParseError>> + Unpin>(
     mut body: B,
     location: &str,
@@ -110,6 +132,7 @@ impl<S: Source> Bundle<S> {
         expected: Expected,
     ) -> Result<Categories, ParseError> {
         let record = &self.version.categories;
+        let expected = expected_from_record(&record.path, &record.sha256, record.size, expected)?;
         let body = self
             .source
             .open(
@@ -141,6 +164,7 @@ impl<S: Source> Bundle<S> {
             .iter()
             .find(|r| r.key == key)
             .ok_or_else(|| ParseError::UnknownCategory { key: key.into() })?;
+        let expected = expected_from_record(&record.path, &record.sha256, record.size, expected)?;
         let body = self
             .source
             .open(

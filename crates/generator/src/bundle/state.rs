@@ -1,4 +1,7 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, io::Read as _};
+
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use sha2::{Digest, Sha256};
 
 use hitokoto_bundle_schema::v1::{Categories, Sentences, VersionData};
 use vfs::VfsPath;
@@ -73,7 +76,6 @@ impl BundleState {
     }
 
     pub fn write(&self, workdir: &VfsPath) -> Result<()> {
-        io::write_version_json(workdir, &self.version)?;
         io::write_pretty_json(
             &io::resolve_bundle_path(workdir, &self.version.categories.path)?,
             &self.categories,
@@ -84,6 +86,34 @@ impl BundleState {
                 sentences,
             )?;
         }
+        let mut index = self.version.clone();
+        if index.protocol_version == "1.0.1" {
+            let (sha256, size) =
+                fingerprint(&io::resolve_bundle_path(workdir, &index.categories.path)?)?;
+            index.categories.sha256 = Some(sha256);
+            index.categories.size = Some(size);
+            for record in &mut index.sentences {
+                let (sha256, size) = fingerprint(&io::resolve_bundle_path(workdir, &record.path)?)?;
+                record.sha256 = Some(sha256);
+                record.size = Some(size);
+            }
+        }
+        io::write_version_json(workdir, &index)?;
         Ok(())
+    }
+}
+
+fn fingerprint(path: &VfsPath) -> Result<(String, u64)> {
+    let mut reader = path.open_file()?;
+    let mut hash = Sha256::new();
+    let mut size = 0u64;
+    let mut buffer = [0u8; 16 * 1024];
+    loop {
+        let n = reader.read(&mut buffer)?;
+        if n == 0 {
+            return Ok((STANDARD.encode(hash.finalize()), size));
+        }
+        hash.update(&buffer[..n]);
+        size += n as u64;
     }
 }

@@ -59,6 +59,8 @@ pub enum ParseError {
         expected: String,
         actual: String,
     },
+    #[snafu(display("caller integrity expectation conflicts with index at {location}"))]
+    ConflictingExpected { location: String },
     #[snafu(display("size mismatch at {location}: expected {expected}, actual {actual}"))]
     SizeMismatch {
         location: String,

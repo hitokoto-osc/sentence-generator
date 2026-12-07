@@ -1,0 +1,17 @@
+{
+  "protocol_version": "1.0.0",
+  "bundle_version": "1.0.2",
+  "updated_at": 300,
+  "categories": {
+    "path": "./categories.json",
+    "timestamp": 300
+  },
+  "sentences": [
+    {
+      "name": "Animated",
+      "key": "a",
+      "path": "./sentences/a.json",
+      "timestamp": 300
+    }
+  ]
+}

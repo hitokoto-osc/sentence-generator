@@ -28,7 +28,7 @@ fn fixture_validation() {
     verify::<VersionData>(include_bytes!("fixtures/version.json"));
 }
 
-fn required_all<T: JsonSchema>() {
+fn required_except<T: JsonSchema>(optional: &[&str]) {
     let schema = schema::<T>();
     let keys = schema["properties"]
         .as_object()
@@ -42,16 +42,23 @@ fn required_all<T: JsonSchema>() {
         .iter()
         .map(|v| v.as_str().unwrap().to_owned())
         .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(keys, required);
+    let optional = optional.iter().map(|v| v.to_string()).collect();
+    assert_eq!(
+        keys.difference(&required)
+            .cloned()
+            .collect::<std::collections::BTreeSet<_>>(),
+        optional
+    );
+    assert!(required.is_subset(&keys));
 }
 
 #[test]
 fn all_keys_required() {
-    required_all::<Category>();
-    required_all::<Sentence>();
-    required_all::<CategoriesRecord>();
-    required_all::<SentenceRecord>();
-    required_all::<VersionData>();
+    required_except::<Category>(&[]);
+    required_except::<Sentence>(&[]);
+    required_except::<CategoriesRecord>(&["sha256", "size"]);
+    required_except::<SentenceRecord>(&["sha256", "size"]);
+    required_except::<VersionData>(&[]);
     assert_eq!(
         schema::<Category>()["properties"]["created_at"]["format"],
         "date-time"

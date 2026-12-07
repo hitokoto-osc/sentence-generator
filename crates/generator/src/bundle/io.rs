@@ -16,7 +16,9 @@ pub fn resolve_bundle_path(workdir: &VfsPath, path: &str) -> Result<VfsPath> {
 }
 pub fn read_version_json(workdir: &VfsPath) -> Result<VersionData> {
     let version: VersionData = read_json(&workdir.join("version.json")?)?;
-    if version.protocol_version != "1.0.0" {
+    if !semver::Version::parse(&version.protocol_version)
+        .is_ok_and(|v| v.major == 1 && v.minor == 0 && v.pre.is_empty())
+    {
         return Err(BundleError::Protocol {
             version: version.protocol_version,
         });

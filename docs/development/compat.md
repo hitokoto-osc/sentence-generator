@@ -1,6 +1,6 @@
 # Compatibility
 
-Protocol 1.0.0 follows Go sentence-generator's CLI, nested TOML and SENTENCE_GENERATOR_ environment variables.
+Protocol 1.0.0 follows Go sentence-generator's CLI, nested TOML and SENTENCE*GENERATOR* environment variables.
 Bundle files are version.json, categories.json and sentences/{type}.json; relative record paths begin with ./.
 JSON uses two spaces, Go HTML/Unicode escaping and no final newline. Category dates are RFC3339Nano, sentence timestamps are Unix seconds strings.
 Compare category id/name/desc/key/path ignoring timestamps and order, and compare full sentence records ignoring order.
@@ -25,3 +25,13 @@ array when the category's data changes, rather than retaining stale sentences.
 A file whose category was removed stays in the repository; orphan type
 groups present in the database are still written and compared against their
 existing files.
+
+## Protocol 1.0.1
+
+On the next natural content release, the generator emits protocol 1.0.1
+and adds optional standard-base64 SHA-256 and byte-size fields to every
+record in version.json. Digests cover the exact original JSON bytes
+(before any HTTP content encoding). Old 1.0.0 bundles remain readable;
+the generator and parser accept stable 1.0.x. No release is generated merely
+to add metadata. Categories and sentence JSON bytes, timestamps, and paths
+otherwise retain the 1.0.0 behavior.
