@@ -7,6 +7,12 @@ pub struct CategoriesRecord {
     pub path: String,
     /// Last changed, Unix milliseconds.
     pub timestamp: i64,
+    /// SHA-256 of the original file bytes, standard base64.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<String>,
+    /// Original file size in bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<u64>,
 }
 
 /// Index of one category sentence file.
@@ -22,6 +28,12 @@ pub struct SentenceRecord {
     pub path: String,
     /// Last changed, Unix milliseconds.
     pub timestamp: i64,
+    /// SHA-256 of the original file bytes, standard base64.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<String>,
+    /// Original file size in bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<u64>,
 }
 
 /// Bundle protocol and release metadata.

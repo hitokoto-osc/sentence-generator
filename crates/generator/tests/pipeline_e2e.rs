@@ -105,6 +105,18 @@ async fn unchanged_then_sentence_change_then_category_change() {
         std::fs::read_to_string(r.work.join("categories.json")).unwrap(),
         include_str!("fixtures/pipeline-category.json")
     );
+    let mut projected = BundleState::load(&ctx.bundle_fs).unwrap().version;
+    projected.protocol_version = "1.0.0".into();
+    projected.categories.sha256 = None;
+    projected.categories.size = None;
+    for record in &mut projected.sentences {
+        record.sha256 = None;
+        record.size = None;
+    }
+    assert_eq!(
+        hitokoto_bundle_schema::json::to_vec(&projected).unwrap(),
+        include_bytes!("fixtures/pipeline-version-v1.json")
+    );
     let second = BundleState::load(&ctx.bundle_fs).unwrap();
     assert_eq!(second.sentences["a"][0].hitokoto, "latest");
     assert!(!pipeline::run_once(&ctx, false, 400).await.unwrap());
@@ -273,6 +285,9 @@ async fn external_generator(driver: &str, variable: &str) {
     );
     let state = BundleState::load(&VfsPath::new(PhysicalFS::new(&r.work))).unwrap();
     assert_eq!(state.version.bundle_version, "1.0.1");
+    assert_eq!(state.version.protocol_version, "1.0.1");
+    assert!(state.version.categories.sha256.is_some());
+    assert!(state.version.sentences[0].sha256.is_some());
     assert!(state.version.updated_at > 100);
     assert_eq!(state.version.categories.timestamp, state.version.updated_at);
     assert_eq!(

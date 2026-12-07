@@ -14,6 +14,7 @@ path = "src/main.rs"
 hitokoto-bundle-schema = { path = "../bundle-schema" }
 async-trait = "0.1"
 base64 = "0.22"
+sha2 = "0.11"
 clap = { version = "4", features = ["derive"] }
 sea-orm = { workspace = true, features = ["macros", "sqlx-mysql", "sqlx-postgres", "runtime-tokio-rustls", "with-time"] }
 secrecy = { version = "0.10", features = ["serde"] }

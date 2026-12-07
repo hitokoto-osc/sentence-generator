@@ -11,10 +11,17 @@ pub struct TsFormat(Remapper);
 
 impl Default for TsFormat {
     fn default() -> Self {
-        Self(Remapper::new().rule(
-            DataType::Primitive(Primitive::i64),
-            specta_typescript::Number::<()>::definition(&mut Types::default()),
-        ))
+        Self(
+            Remapper::new()
+                .rule(
+                    DataType::Primitive(Primitive::i64),
+                    specta_typescript::Number::<()>::definition(&mut Types::default()),
+                )
+                .rule(
+                    DataType::Primitive(Primitive::u64),
+                    specta_typescript::Number::<()>::definition(&mut Types::default()),
+                ),
+        )
     }
 }
 

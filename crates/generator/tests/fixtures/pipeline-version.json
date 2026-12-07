@@ -1,17 +1,21 @@
 {
-  "protocol_version": "1.0.0",
+  "protocol_version": "1.0.1",
   "bundle_version": "1.0.2",
   "updated_at": 300,
   "categories": {
     "path": "./categories.json",
-    "timestamp": 300
+    "timestamp": 300,
+    "sha256": "OfBRAXLAJZnFJbPBj/r5wl6dgm56uErvFKfhaFUfR5k=",
+    "size": 216
   },
   "sentences": [
     {
       "name": "Animated",
       "key": "a",
       "path": "./sentences/a.json",
-      "timestamp": 300
+      "timestamp": 300,
+      "sha256": "Oned7Pu10DkelCvYTey/ZTReWc3A80o0dzwbLO5hU0w=",
+      "size": 274
     }
   ]
 }
