@@ -43,3 +43,16 @@ Windows P2: M0 full-read d.json 1,581,086 B; M1 synchronous iterator
 17,792 B (1.13% of M0); 40,000-row (16,040,001 B) M2 17,320 B, delta
 472 B. The synchronous M1/M2 pair isolates parser memory from async
 transport overhead; P3 measures the FsSource additionally.
+
+Windows P3: M3 11,927 B; async fs M1 50,344 B. M4 HTTP identity
+550,074 / 860,840 B (published / synthetic); gzip 330,472 / 165,984 B.
+The original 512 KiB / 16 KiB delta targets exclude the adaptive HTTP/1
+transport buffers in practice: hyper 1.13 caps its adaptive read strategy
+at 417,792 B, and reqwest does not expose this setting. In-flight buffers
+may overlap. The one-time revised identity M4 ceilings are 1280 KiB per response
+and 832 KiB difference (two maximum transport buffers rounded up), allowing
+bounded transport allocation without permitting whole-response buffering.
+The gzip path has tighter independent ceilings of 640 KiB peak and
+384 KiB difference, allowing adaptive buffering of compressed data.
+Direct decoder comparison for the same d.json: gzip 93,862 B, Brotli
+1,169,453 B (lgwin=22); HTTP requests therefore advertise only gzip.
