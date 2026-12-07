@@ -61,6 +61,63 @@ jobs:
       - if: runner.os == 'Linux'
         run: git diff --exit-code bindings/
 
+  node:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runtime: node24
+            node: 24
+          - runtime: node26
+            node: 26
+          - runtime: bun
+            node: 24
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+      - if: matrix.runtime == 'bun'
+        uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm build:parser
+      - run: pnpm lint:parser
+      - run: git diff --exit-code packages/bundle-parser/src/types.ts packages/bundle-parser/LICENSE bindings/
+      - if: matrix.runtime != 'bun'
+        run: pnpm test:parser
+      - if: matrix.runtime == 'bun'
+        run: bun test packages/bundle-parser/test
+      - run: node bench/node/fetch-dataset.ts
+      - if: matrix.runtime != 'bun'
+        run: test "$(node packages/bundle-parser/test/differential.mjs bench/node/datasets/D1)" = 312a0659863926323b447a1af71dfafb8dd098f5bcf61fb8757c4c2f5527c449
+      - if: matrix.runtime == 'bun'
+        run: test "$(bun packages/bundle-parser/test/differential.mjs bench/node/datasets/D1)" = 312a0659863926323b447a1af71dfafb8dd098f5bcf61fb8757c4c2f5527c449
+      - if: matrix.runtime == 'node26'
+        uses: Swatinem/rust-cache@v2.9.3
+      - if: matrix.runtime == 'node26'
+        run: |
+          rust=$(cargo run --quiet --locked -p hitokoto-bundle-parser --example differential -- bench/node/datasets/D1)
+          js=$(node packages/bundle-parser/test/differential.mjs bench/node/datasets/D1)
+          test "$rust" = "$js"
+      - if: matrix.runtime != 'bun'
+        run: python packages/bundle-parser/test/memory.py node bench/node/datasets | tee "$RUNNER_TEMP/parser-rss.json"
+      - if: matrix.runtime == 'bun'
+        run: python packages/bundle-parser/test/memory.py bun bench/node/datasets | tee "$RUNNER_TEMP/parser-rss.json"
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: parser-rss-${{ matrix.runtime }}
+          path: ${{ runner.temp }}/parser-rss.json
+          if-no-files-found: warn
+      - if: matrix.runtime == 'node26'
+        run: |
+          node packages/bundle-parser/test/pack.mjs
+
   db:
     runs-on: ubuntu-latest
     strategy:
