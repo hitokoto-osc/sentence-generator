@@ -43,11 +43,14 @@ jobs:
 
   db:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        mysql: ["5.6", "8.0"]
     services:
       mysql:
-        image: mysql:8.0
+        image: mysql:${{ matrix.mysql }}
         env:
-          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+          MYSQL_ROOT_PASSWORD: fixture-only
           MYSQL_ROOT_HOST: "%"
           MYSQL_DATABASE: hitokoto_test
         ports:
@@ -70,7 +73,7 @@ jobs:
           --health-timeout=5s
           --health-retries=12
     env:
-      HITOKOTO_TEST_MYSQL: mysql://root@127.0.0.1:3306/hitokoto_test
+      HITOKOTO_TEST_MYSQL: mysql://root:fixture-only@127.0.0.1:3306/hitokoto_test
       HITOKOTO_TEST_POSTGRES: postgres://postgres@127.0.0.1:5432/hitokoto_test
     steps:
       - uses: actions/checkout@v7.0.1
@@ -80,3 +83,5 @@ jobs:
       - run: cargo test --locked -p hitokoto-sentence-generator --test mysql_timezone -- --ignored
 
       - run: cargo test --locked -p hitokoto-sentence-generator --test store_sqlite -- --ignored
+
+      - run: cargo test --locked -p hitokoto-sentence-generator --test pipeline_e2e -- --ignored

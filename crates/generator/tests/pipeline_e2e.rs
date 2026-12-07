@@ -163,3 +163,133 @@ async fn failed_transform_does_not_publish_or_write_partial_bundle() {
     assert_eq!(git(&r.origin, &["rev-parse", "HEAD"]), initial);
     assert_eq!(git(&r.work, &["status", "--porcelain"]), "");
 }
+
+// Exercise the actual binary, including configuration, initial clone, DB
+// connection and bundle writes. External tests run only against the dedicated
+// local fixture database, sequentially after the store probes.
+async fn external_generator(driver: &str, variable: &str) {
+    let url = url::Url::parse(&std::env::var(variable).expect("disposable test DB URL"))
+        .expect("valid fixture URL");
+    assert_eq!(url.path(), "/hitokoto_test");
+    assert!(matches!(url.host_str(), Some("127.0.0.1" | "localhost")));
+    let mut options = sea_orm::ConnectOptions::new(url.as_str());
+    if driver == "mysql" {
+        options.map_sqlx_mysql_opts(|o| o.timezone(None).charset("utf8mb4"));
+    }
+    let db = Database::connect(options).await.unwrap();
+    store_fixtures::seed(&db).await;
+    db.execute_unprepared("UPDATE test_categories SET name='Animated', created_at=created_at, updated_at=updated_at WHERE id=1")
+        .await
+        .unwrap();
+    db.execute_unprepared("UPDATE test_sentences SET hitokoto='new <>&😀' WHERE id=1")
+        .await
+        .unwrap();
+    let id = if driver == "mysql" {
+        // Exercise the largest unsigned protocol ID, beyond signed INT range.
+        db.execute_unprepared(
+            "UPDATE test_sentences SET id=4294967295, uuid='uuid-4294967295' WHERE id=1",
+        )
+        .await
+        .unwrap();
+        u32::MAX
+    } else {
+        1
+    };
+
+    let r = Repos::new();
+    let categories = vec![category(1, "a", "Anime")];
+    let mut v = version::initial();
+    version::update_categories_record(&mut v, &categories, 100);
+    BundleState {
+        version: v,
+        categories,
+        sentences: [("a".into(), vec![sentence(1, "a", "hello <>&😀")])].into(),
+    }
+    .write(&VfsPath::new(PhysicalFS::new(&r.seed)))
+    .unwrap();
+    r.publish_initial();
+    let initial = git(&r.origin, &["rev-parse", "HEAD"]);
+    let cwd = r._dir.path().join("cli");
+    std::fs::create_dir(&cwd).unwrap();
+    let mut command = tokio::process::Command::new(env!("CARGO_BIN_EXE_generator"));
+    command
+        .current_dir(&cwd)
+        .args(["start", "--once", "--no-push"]);
+    for (key, _) in std::env::vars_os() {
+        if key.to_string_lossy().starts_with("SENTENCE_GENERATOR_") {
+            command.env_remove(key);
+        }
+    }
+    command
+        .env("SENTENCE_GENERATOR_DATABASE_DRIVER", driver)
+        .env("SENTENCE_GENERATOR_DATABASE_HOST", url.host_str().unwrap())
+        .env(
+            "SENTENCE_GENERATOR_DATABASE_PORT",
+            url.port().unwrap().to_string(),
+        )
+        .env("SENTENCE_GENERATOR_DATABASE_USER", url.username())
+        .env(
+            "SENTENCE_GENERATOR_DATABASE_PASSWORD",
+            url.password().unwrap_or_default(),
+        )
+        .env("SENTENCE_GENERATOR_DATABASE_DATABASE", "hitokoto_test")
+        .env("SENTENCE_GENERATOR_DATABASE_CHARSET", "utf8mb4")
+        .env(
+            "SENTENCE_GENERATOR_DATABASE_CATEGORY_TABLE_NAME",
+            "test_categories",
+        )
+        .env(
+            "SENTENCE_GENERATOR_DATABASE_SENTENCES_TABLE_NAME",
+            "test_sentences",
+        )
+        .env("SENTENCE_GENERATOR_CORE_WORKDIR", &r.work)
+        .env("SENTENCE_GENERATOR_CORE_REMOTE_REPOSITORY", &r.url)
+        .env("SENTENCE_GENERATOR_GIT_NAME", &r.sig.name)
+        .env("SENTENCE_GENERATOR_GIT_EMAIL", &r.sig.email)
+        .env("SENTENCE_GENERATOR_GIT_BRANCH", "master")
+        .env("SENTENCE_GENERATOR_GIT_DRIVER", "ssh");
+    let output = command.output().await.unwrap();
+    assert!(
+        output.status.success(),
+        "generator failed: {} {}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr),
+    );
+    assert!(cwd.join("data/init.lock").is_file());
+    assert_eq!(git(&r.origin, &["rev-parse", "HEAD"]), initial);
+    assert_eq!(git(&r.work, &["rev-parse", "HEAD"]), initial);
+    assert!(git(&r.work, &["tag", "--list"]).is_empty());
+    assert!(git(&r.origin, &["tag", "--list"]).is_empty());
+    assert_eq!(
+        std::fs::read_to_string(r.work.join("categories.json")).unwrap(),
+        include_str!("fixtures/pipeline-category.json")
+    );
+    let expected = include_str!("fixtures/pipeline-sentence.json")
+        .replace("\"id\": 1", &format!("\"id\": {id}"))
+        .replace("uuid-1", &format!("uuid-{id}"));
+    assert_eq!(
+        std::fs::read_to_string(r.work.join("sentences/a.json")).unwrap(),
+        expected
+    );
+    let state = BundleState::load(&VfsPath::new(PhysicalFS::new(&r.work))).unwrap();
+    assert_eq!(state.version.bundle_version, "1.0.1");
+    assert!(state.version.updated_at > 100);
+    assert_eq!(state.version.categories.timestamp, state.version.updated_at);
+    assert_eq!(
+        state.version.sentences[0].timestamp,
+        state.version.updated_at
+    );
+    assert_eq!(state.sentences["a"][0].id, id);
+}
+
+#[tokio::test]
+#[ignore = "requires a disposable MySQL test server"]
+async fn mysql_generator() {
+    external_generator("mysql", "HITOKOTO_TEST_MYSQL").await;
+}
+
+#[tokio::test]
+#[ignore = "requires a disposable PostgreSQL test server"]
+async fn postgres_generator() {
+    external_generator("postgres", "HITOKOTO_TEST_POSTGRES").await;
+}

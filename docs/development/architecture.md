@@ -13,7 +13,6 @@ Per-round state is loaded from the synchronized disk repository, not retained ac
 - S3: full version.json, categories.json and sentences/a.json from public bundle tag v1.0.1392 round-trip byte-for-byte (fixture files unmodified). Synthetic HTML, U+2028/U+2029 and emoji escape test passes.
 - S4: disposable MySQL 8, global time zone +08:00, TIMESTAMP(6) 2020-05-15 10:52:50.929000. Go driver (original module version) outputs 2020-05-15T10:52:50.929Z. SeaORM/SQLx 0.9.1 defaults to +00:00 and outputs 2020-05-15T02:52:50.929Z. MySqlConnectOptions::timezone(None) retains +08:00 and OffsetDateTime decodes to the identical Go result. PrimitiveDateTime rejects TIMESTAMP. Use OffsetDateTime in legacy records and preserve server session zone. No production database was used.
 
-
 ## Implementation details
 
 - The CLI derives live in the binary because Clap generates a broad lint allow
@@ -29,3 +28,15 @@ Per-round state is loaded from the synchronized disk repository, not retained ac
   remains a required nullable wire key.
 - MySQL and PostgreSQL take a read-only repeatable-read snapshot; SQLite uses
   its normal read transaction for local tests.
+
+## MySQL 5.6 compatibility
+
+Before releasing generator v2.0.0, the MySQL 5.6.51 image was tested with
+nonempty fixture passwords (mysql_native_password), utf8mb4, +08:00 server
+time zone, microsecond TIMESTAMP, and UINT32_MAX sentence IDs. The actual
+generator CLI completed a no-push round against both the default image
+(without SSL) and a separate disposable instance with a test certificate
+and a remote account requiring SSL. The latter recorded completed SSL
+accepts; no production data or credentials were involved and no generator
+connection settings changed. The CI matrix now exercises MySQL 5.6 and 8
+alongside PostgreSQL with an actual no-push generation.
