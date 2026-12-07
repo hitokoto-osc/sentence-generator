@@ -51,9 +51,9 @@ async function* iterate(
   }
   if (variant === "N-rs") {
     if (!("index" in source)) throw Error("N-rs requires HTTP");
-    const version: VersionData = await (await fetch(source.index)).json();
-    for (const rec of version.sentences) {
-      const decoder = await loaded.rust!(source.index, rec.key);
+    const native = await loaded.rust!(source.index);
+    for (const key of native.keys()) {
+      const decoder = await native.sentences(key);
       while (true) {
         const rows: Sentence[] = JSON.parse(await decoder.nextJson());
         if (!rows.length) break;

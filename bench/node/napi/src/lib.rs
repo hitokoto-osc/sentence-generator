@@ -89,14 +89,34 @@ mod rust_http {
         }
     }
     #[napi]
-    pub async fn open_http(index: String, key: String) -> Result<RustHttpDecoder> {
+    pub struct RustHttpBundle {
+        bundle: Bundle<HttpSource>,
+    }
+    #[napi]
+    impl RustHttpBundle {
+        #[napi]
+        pub fn keys(&self) -> Vec<String> {
+            self.bundle
+                .version()
+                .sentences
+                .iter()
+                .map(|r| r.key.clone())
+                .collect()
+        }
+        #[napi]
+        pub async fn sentences(&self, key: String) -> Result<RustHttpDecoder> {
+            Ok(RustHttpDecoder {
+                stream: tokio::sync::Mutex::new(self.bundle.sentences(&key).await.map_err(error)?),
+            })
+        }
+    }
+    #[napi]
+    pub async fn open_http(index: String) -> Result<RustHttpBundle> {
         let url = url::Url::parse(&index).map_err(|e| Error::from_reason(e.to_string()))?;
         let source = HttpSource::try_new(url, None, HttpOptions::default()).map_err(error)?;
         let bundle = Bundle::open(source, OpenOptions::default())
             .await
             .map_err(error)?;
-        Ok(RustHttpDecoder {
-            stream: tokio::sync::Mutex::new(bundle.sentences(&key).await.map_err(error)?),
-        })
+        Ok(RustHttpBundle { bundle })
     }
 }

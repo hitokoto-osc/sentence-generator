@@ -43,7 +43,9 @@ async function* read(location: string | URL, chunkSize: number) {
   if (typeof location === "string") {
     yield* createReadStream(location, { highWaterMark: chunkSize });
   } else {
-    const response = await fetch(location);
+    const response = await fetch(location, {
+      headers: { "Accept-Encoding": "gzip" },
+    });
     if (response.status !== 200 || !response.body) throw Error("HttpStatus");
     const reader = response.body.getReader();
     try {

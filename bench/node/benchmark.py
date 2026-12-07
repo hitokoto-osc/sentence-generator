@@ -36,6 +36,7 @@ def binaries():
         if item.is_file():record({"mode":"size","file":item.name,"bytes":item.stat().st_size})
     for item in (ROOT/"compiled").glob("*"):
         record({"mode":"compiled-size","file":item.name,"bytes":item.stat().st_size,"deltaBytes":item.stat().st_size-(ROOT/"compiled"/"empty").stat().st_size})
+    record({"mode":"wasm-initial-memory","bytes":int(call([os.environ["NODE26"],"--input-type=module","-e",f"import fs from 'node:fs'; import {{initSync}} from '{(ROOT/'generated/parser.js').as_uri()}'; console.log(initSync({{module:fs.readFileSync('{ROOT/'generated/parser_bg.wasm'}')}}).memory.buffer.byteLength)"],stdout=subprocess.PIPE).stdout.strip())})
     record({"mode":"size","file":"TS source","bytes":sum(p.stat().st_size for p in (ROOT.parent.parent/"packages/bundle-parser/src").glob("*.ts"))})
 server=subprocess.Popen([os.environ["NODE26"],str(ROOT/"server.ts")],env=ENV,stdout=subprocess.PIPE,text=True)
 try:

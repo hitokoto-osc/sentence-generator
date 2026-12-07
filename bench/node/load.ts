@@ -4,7 +4,12 @@ import { JsDecoder } from "../../packages/bundle-parser/src/engine.ts";
 import type { Engine } from "../../packages/bundle-parser/src/index.ts";
 export type Loaded = {
   engine?: Engine;
-  rust?: (url: string, key: string) => Promise<{ nextJson(): Promise<string> }>;
+  rust?: (
+    url: string,
+  ) => Promise<{
+    keys(): string[];
+    sentences(key: string): Promise<{ nextJson(): Promise<string> }>;
+  }>;
 };
 export function napiLoaded(addon: any, variant: string): Loaded {
   if (variant === "N-rs") return { rust: addon.openHttp };
