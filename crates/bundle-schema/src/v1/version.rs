@@ -1,15 +1,7 @@
 /// Index of the categories file.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Hash,
-    serde::Serialize,
-    serde::Deserialize,
-    specta::Type,
-    schemars::JsonSchema,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct CategoriesRecord {
     /// Relative file path.
     pub path: String,
@@ -18,17 +10,9 @@ pub struct CategoriesRecord {
 }
 
 /// Index of one category sentence file.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Hash,
-    serde::Serialize,
-    serde::Deserialize,
-    specta::Type,
-    schemars::JsonSchema,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct SentenceRecord {
     /// Display name.
     pub name: String,
@@ -41,17 +25,9 @@ pub struct SentenceRecord {
 }
 
 /// Bundle protocol and release metadata.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Hash,
-    serde::Serialize,
-    serde::Deserialize,
-    specta::Type,
-    schemars::JsonSchema,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct VersionData {
     /// Protocol version.
     pub protocol_version: String,

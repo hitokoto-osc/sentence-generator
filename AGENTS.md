@@ -26,7 +26,7 @@ Define observable checks, reproduce bugs first, and verify each stage.
 
 ## 5. Architecture
 
-Generator depends on bundle-schema, never the reverse. Use explicit dependency injection; the pipeline consumes schema snapshots, never DB records. See [architecture](docs/development/architecture.md).
+Generator and parser depend on bundle-schema; schema depends on neither and generator never depends on parser. Use explicit dependency injection; the pipeline consumes schema snapshots, never DB records. See [architecture](docs/development/architecture.md).
 
 ## 6. Go compatibility
 

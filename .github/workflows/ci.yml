@@ -24,6 +24,11 @@ jobs:
       - run: cargo test --locked --workspace --all-features
 
       - if: runner.os == 'Linux'
+        run: |
+          cargo test --locked -p hitokoto-bundle-schema --no-default-features
+          if cargo tree --locked -p hitokoto-bundle-schema -e normal --no-default-features | grep -E 'specta|schemars'; then exit 1; fi
+
+      - if: runner.os == 'Linux'
         uses: pnpm/action-setup@v6.1.1
 
       - if: runner.os == 'Linux'

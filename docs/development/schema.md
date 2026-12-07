@@ -1,14 +1,14 @@
 # Schema
 
-Bundle protocol types live in crates/bundle-schema. Field order and wire names are part of the protocol.
+Bundle protocol types live in crates/bundle-schema. The default build has no Specta or Schemars dependency; enable the respective optional features for bindings and schemas. Field order and wire names are part of the protocol.
 Nullable from_who must be present. Millisecond integers export to JavaScript numbers.
 Generate bindings from Rust types; never edit generated files. Changing wire types requires golden and schema validation.
 
 ## Refresh generated bindings
 
 ```sh
-cargo test --locked -p hitokoto-bundle-schema --test export_bindings
-cargo test --locked -p hitokoto-bundle-schema --test schema_validate
+cargo test --locked -p hitokoto-bundle-schema --all-features --test export_bindings
+cargo test --locked -p hitokoto-bundle-schema --all-features --test schema_validate
 pnpm lint:bindings
 git diff -- bindings/
 ```
