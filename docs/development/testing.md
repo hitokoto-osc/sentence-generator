@@ -90,3 +90,16 @@ WSL x64 exploratory remeasurement (KiB increments):
 
 All pass the revised criteria locally. CI uploads all samples and median
 calculations as parser-rss-node24, parser-rss-node26 and parser-rss-bun.
+
+GitHub Linux x64 [P6 CI run 47866885720](https://github.com/hitokoto-osc/sentence-generator/actions/runs/47866885720)
+measured these five-process medians (KiB increments):
+
+| Runtime      | B0 D1 |  J D1 |  B0 D3 |  J D3 | J/B0 D1 | J/B0 D3 | J D3-D1 |
+| ------------ | ----: | ----: | -----: | ----: | ------: | ------: | ------: |
+| Node 24.22.3 | 14012 | 11132 | 111868 | 13256 |  79.45% |  11.85% |    2124 |
+| Node 26.13.1 | 16320 | 10436 | 108776 | 13216 |  63.95% |  12.15% |    2780 |
+| Bun 1.4.5    | 16260 | 25120 | 169176 | 26920 | 154.49% |  15.91% |    1800 |
+
+All three meet the revised D3 gates. The D1 ratio is intentionally reported
+without gating; it illustrates the small-data runtime overhead. Artifacts
+contain five individual measurements for each case.

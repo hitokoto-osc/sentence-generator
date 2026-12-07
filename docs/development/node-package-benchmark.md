@@ -271,3 +271,21 @@ whole-file materialization from constant runtime noise. See testing.md
 for five-sample local measurements and CI gate. P5's empty-process baseline
 and timing records above remain unchanged; do not compare their absolute
 increments directly to P6's package-import baseline.
+
+GitHub Linux x64 [P6 CI run 47866885720](https://github.com/hitokoto-osc/sentence-generator/actions/runs/47866885720)
+measured these five-process medians (KiB increments):
+
+| Runtime      | B0 D1 |  J D1 |  B0 D3 |  J D3 | J/B0 D1 | J/B0 D3 | J D3-D1 |
+| ------------ | ----: | ----: | -----: | ----: | ------: | ------: | ------: |
+| Node 24.22.3 | 14012 | 11132 | 111868 | 13256 |  79.45% |  11.85% |    2124 |
+| Node 26.13.1 | 16320 | 10436 | 108776 | 13216 |  63.95% |  12.15% |    2780 |
+| Bun 1.4.5    | 16260 | 25120 | 169176 | 26920 | 154.49% |  15.91% |    1800 |
+
+All three meet the revised D3 gates. The D1 ratio is intentionally reported
+without gating; it illustrates the small-data runtime overhead. Artifacts
+contain five individual measurements for each case.
+
+The published-package candidate (still unpublished) also passed npm pack
+dry-run and offline consumer installation/declaration checks. Local pack:
+16 files, 12,755 B tarball, 46,471 B unpacked. Unlike the P5 prototype sizes,
+this includes generated TS declarations, five JSON schemas, README and license.
