@@ -1,3 +1,5 @@
 * text=auto eol=lf
 crates/bundle-schema/tests/fixtures/*.json -text
 crates/generator/tests/fixtures/*.json -text
+crates/bundle-parser/tests/fixtures/*.json -text
+testdata/conformance/*.json -text

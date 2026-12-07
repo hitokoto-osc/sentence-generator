@@ -17,3 +17,5 @@ The exporter uses the Schemars serialization contract, preserving nullable
 required keys, and remaps only Specta i64 values to TypeScript numbers.
 Never use floating-point overrides for integer timestamps: Specta maps
 floating-point values to number or null.
+
+The decoder requires the nullable from_who key to be present; null is valid.

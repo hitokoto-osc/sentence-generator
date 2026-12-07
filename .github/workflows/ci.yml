@@ -23,6 +23,13 @@ jobs:
 
       - run: cargo test --locked --workspace --all-features
 
+      - run: cargo test --locked -p hitokoto-bundle-parser --no-default-features
+
+      - if: runner.os == 'Linux'
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo build --locked -p hitokoto-bundle-parser --no-default-features --target wasm32-unknown-unknown
+
       - if: runner.os == 'Linux'
         run: |
           cargo test --locked -p hitokoto-bundle-schema --no-default-features
