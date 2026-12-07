@@ -1,0 +1,54 @@
+name: "[Release] Publish Bundle Parser JS"
+on:
+  push:
+    tags:
+      - "bundle-parser-js-v*"
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: node packages/bundle-parser/scripts/check-release.mjs "$GITHUB_REF_NAME"
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm build:parser
+      - run: pnpm lint:parser
+      - run: pnpm test:parser
+      - run: git diff --exit-code packages/bundle-parser/src/types.ts packages/bundle-parser/LICENSE bindings/
+      - run: node packages/bundle-parser/test/pack.mjs
+      - run: |
+          mkdir -p "$RUNNER_TEMP/parser-release"
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/parser-release"
+        working-directory: packages/bundle-parser
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: parser-package
+          path: ${{ runner.temp }}/parser-release/*.tgz
+          if-no-files-found: error
+  publish:
+    needs: prepare
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: parser-package
+          path: package
+      - run: |
+          npm --version
+          npm publish package/*.tgz --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

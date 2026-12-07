@@ -4,13 +4,9 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { cpus } from "node:os";
 import { performance } from "node:perf_hooks";
-import type {
-  Sentence,
-  VersionData,
-} from "../../bindings/typescript/bundle.ts";
-import { openBundle } from "../../packages/bundle-parser/src/index.ts";
+import type { Sentence, VersionData } from "@hitokoto/bundle-parser/types";
+import { openBundle } from "@hitokoto/bundle-parser";
 import { connectRedis } from "./redis.ts";
-import type { Loaded } from "./load.ts";
 const datasetRoot =
   process.env.BENCH_DATASETS ??
   fileURLToPath(new URL("./datasets/", import.meta.url));
@@ -33,12 +29,7 @@ async function* b0(source: { dir: string } | { index: string }) {
     yield* rows;
   }
 }
-async function* iterate(
-  variant: string,
-  loaded: Loaded,
-  set: string,
-  transport: string,
-) {
+async function* iterate(variant: string, set: string, transport: string) {
   const source =
     transport === "fs"
       ? { dir: join(datasetRoot, set) }
@@ -49,26 +40,10 @@ async function* iterate(
     yield* b0(source);
     return;
   }
-  if (variant === "N-rs") {
-    if (!("index" in source)) throw Error("N-rs requires HTTP");
-    const native = await loaded.rust!(source.index);
-    for (const key of native.keys()) {
-      const decoder = await native.sentences(key);
-      while (true) {
-        const rows: Sentence[] = JSON.parse(await decoder.nextJson());
-        if (!rows.length) break;
-        yield* rows;
-      }
-    }
-    return;
-  }
-  const bundle = await openBundle(source, { engine: loaded.engine });
+  const bundle = await openBundle(source);
   for (const rec of bundle.version.sentences) yield* bundle.sentences(rec.key);
 }
-export async function main(
-  load: (variant: string) => Promise<Loaded>,
-  fixed?: string,
-) {
+export async function main(fixed?: string) {
   const [
     mode = "decode",
     argVariant = "J",
@@ -77,45 +52,8 @@ export async function main(
     iterationsArg = "10",
   ] = process.argv.slice(2);
   const variant = fixed ?? argVariant;
-  const loaded = await load(variant);
   if (mode === "cold" || variant === "empty") return;
-  if (mode === "conformance") {
-    const root =
-      process.env.BENCH_CONFORMANCE ??
-      fileURLToPath(new URL("../../testdata/conformance/", import.meta.url));
-    const vectors = JSON.parse(
-      await readFile(join(root, "expected.json"), "utf8"),
-    );
-    for (const v of vectors) {
-      const bytes = await readFile(join(root, v.name + ".json"));
-      for (let split = 0; split <= bytes.length; split++) {
-        const engine = loaded.engine!(v.limit ?? 65536, "a");
-        let rows: Sentence[] = [];
-        let error = "";
-        try {
-          rows = engine.push(bytes.subarray(0, split));
-          rows.push(...engine.push(bytes.subarray(split)));
-          engine.finish();
-        } catch (e) {
-          error = String(e);
-        }
-        if (
-          v.error
-            ? !error.includes(v.error)
-            : error ||
-              rows.length !== v.count ||
-              (v.count &&
-                (rows[0]!.uuid !== v.first_uuid ||
-                  rows.at(-1)!.uuid !== v.last_uuid))
-        )
-          throw Error(
-            `${variant}/${v.name}/${split}: ${error} (${rows.length})`,
-          );
-      }
-    }
-    console.log(JSON.stringify({ mode, variant, passed: true }));
-    return;
-  }
+  if (!["B0", "J"].includes(variant)) throw Error("unknown variant");
   const iterations =
     mode === "rss" || mode === "sync" || mode === "differential"
       ? 1
@@ -131,7 +69,7 @@ export async function main(
     const start = performance.now();
     let firstMs = 0;
     const digest = createHash("sha256");
-    for await (const row of iterate(variant, loaded, set, transport)) {
+    for await (const row of iterate(variant, set, transport)) {
       if (!count) firstMs = performance.now() - start;
       count++;
       if (mode === "differential") digest.update(JSON.stringify(row) + "\n");

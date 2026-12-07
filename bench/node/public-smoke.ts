@@ -1,4 +1,4 @@
-import { openBundle } from "../../packages/bundle-parser/src/index.ts";
+import { openBundle } from "@hitokoto/bundle-parser";
 const base =
   "https://cdn.jsdelivr.net/gh/hitokoto-osc/sentences-bundle@v1.0.1400/";
 const bundle = await openBundle({ index: base + "version.json", files: base });

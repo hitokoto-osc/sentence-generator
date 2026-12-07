@@ -32,45 +32,29 @@ def decode(runtime,variant,transport="fs"):
     row=metric(cli(runtime,"decode",variant,transport=transport))
     record(row);return row
 def binaries():
-    for item in (ROOT/"generated").glob("*"):
-        if item.is_file():record({"mode":"size","file":item.name,"bytes":item.stat().st_size})
-    for item in (ROOT/"compiled").glob("*"):
+    dist=ROOT.parent.parent/"packages/bundle-parser/dist"
+    record({"mode":"size","file":"package dist","bytes":sum(p.stat().st_size for p in dist.rglob("*") if p.is_file())})
+    for item in [ROOT/"compiled"/name for name in ["empty","B0","J"]]:
         record({"mode":"compiled-size","file":item.name,"bytes":item.stat().st_size,"deltaBytes":item.stat().st_size-(ROOT/"compiled"/"empty").stat().st_size})
-    record({"mode":"wasm-initial-memory","bytes":int(call([os.environ["NODE26"],"--input-type=module","-e",f"import fs from 'node:fs'; import {{initSync}} from '{(ROOT/'generated/parser.js').as_uri()}'; console.log(initSync({{module:fs.readFileSync('{ROOT/'generated/parser_bg.wasm'}')}}).memory.buffer.byteLength)"],stdout=subprocess.PIPE).stdout.strip())})
-    record({"mode":"size","file":"TS source","bytes":sum(p.stat().st_size for p in (ROOT.parent.parent/"packages/bundle-parser/src").glob("*.ts"))})
 server=subprocess.Popen([os.environ["NODE26"],str(ROOT/"server.ts")],env=ENV,stdout=subprocess.PIPE,text=True)
 try:
     if server.stdout.readline().strip()!="ready":raise RuntimeError("fixture server failed")
     runtimes={"node24":[os.environ["NODE24"],str(ROOT/"run.ts")],"node26":[os.environ["NODE26"],str(ROOT/"run.ts")],"bun":["bun",str(ROOT/"run.ts")]}
-    candidates=["J","N-obj","N-json","W-obj","W-json"]
+    chosen=["B0","J"]
     for name,runtime in runtimes.items():
         ENV["BENCH_RUNTIME_MATRIX"]=name
-        expected=None
-        for variant in ["B0",*candidates]:
-            if variant!="B0":record({"runtime":name,**metric(cli(runtime,"conformance",variant))})
-            row=metric(cli(runtime,"differential",variant))
-            if expected is None:expected=row["hash"]
-            if row["hash"]!=expected:raise RuntimeError(f"differential mismatch {name}/{variant}")
-            record(row)
-    ENV["BENCH_RUNTIME_MATRIX"]="node26"
-    selection={v:decode(runtimes["node26"],v) for v in candidates}
-    n=min(("N-obj","N-json"),key=lambda v:selection[v]["medianMs"])
-    w=min(("W-obj","W-json"),key=lambda v:selection[v]["medianMs"])
-    chosen=["B0","J",n,w]
-    record({"mode":"selection","napi":n,"wasm":w,"commit":ENV["BENCH_COMMIT"]})
-    call(["bun",str(ROOT/"compile.ts"),"empty"])
-    for variant in chosen:
-        try: call(["bun",str(ROOT/"compile.ts"),variant])
-        except subprocess.CalledProcessError:
-            if variant in ("B0","J"):raise
-            record({"mode":"compiled-failure","variant":variant,"stage":"build"})
+        baseline=metric(cli(runtime,"differential","B0"))
+        streamed=metric(cli(runtime,"differential","J"))
+        if baseline["hash"]!=streamed["hash"]:raise RuntimeError(f"differential mismatch {name}")
+        record(baseline);record(streamed)
+    call(["bun",str(ROOT/"compile.ts")])
     binaries()
     for name,runtime in {**runtimes,"compiled":None}.items():
         ENV["BENCH_RUNTIME_MATRIX"]=name
         base=[str(ROOT/"compiled/empty")] if runtime is None else [runtime[0],"-e",""]
         baseline_rss,_=timed(base); baseline_cold=cold(base)
         record({"mode":"baseline","runtime":name,"rssKiB":baseline_rss,"coldMedianMs":baseline_cold["median"]*1000})
-        for variant in chosen+ (["N-rs"] if name=="node26" else []):
+        for variant in chosen:
             rt=[str(ROOT/"compiled"/variant)] if runtime is None else runtime
             if runtime is None and not pathlib.Path(rt[0]).exists():continue
             try: cm=cold(cli(rt,"cold",variant))
@@ -79,7 +63,7 @@ try:
                 record({"mode":"compiled-failure","variant":variant,"stage":"cold"})
                 continue
             record({"mode":"cold","runtime":name,"variant":variant,"medianMs":cm["median"]*1000,"incrementMs":(cm["median"]-baseline_cold["median"])*1000,"samples":cm["times"]})
-            for transport in (["identity","gzip"] if variant=="N-rs" else ["fs","identity","gzip"]):
+            for transport in ["fs","identity","gzip"]:
                 try: decode(rt,variant,transport)
                 except subprocess.CalledProcessError:
                     if name!="compiled":raise
@@ -94,8 +78,7 @@ try:
                     row=json.loads(out.strip().splitlines()[-1])
                     record({**row,"runtimeMatrix":name,"rssKiB":rss,"rssIncrementKiB":rss-baseline_rss})
     ENV["BENCH_RUNTIME_MATRIX"]="node26"
-    fastest=min((n,w),key=lambda v:selection[v]["medianMs"])
-    for variant in ["B0","J",fastest]:
+    for variant in ["B0","J"]:
         record(metric(cli(runtimes["node26"],"sync",variant,transport="gzip")))
 finally:
     server.terminate()

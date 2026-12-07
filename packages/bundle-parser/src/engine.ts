@@ -1,4 +1,5 @@
-import type { Sentence } from "../../../bindings/typescript/bundle.ts";
+import type { Sentence } from "./types.js";
+import { ParseError, type ParseErrorCode } from "./error.js";
 
 export interface ChunkDecoder {
   push(chunk: Uint8Array): Sentence[];
@@ -7,9 +8,13 @@ export interface ChunkDecoder {
 
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const whitespace = (b: number) => b === 32 || b === 9 || b === 10 || b === 13;
-function fail(kind: string): never {
-  throw new Error(kind);
+function fail(kind: ParseErrorCode): never {
+  throw new ParseError(kind);
 }
+const wellFormed = (v: unknown): v is string =>
+  typeof v === "string" && v.isWellFormed();
+const u32 = (v: unknown) =>
+  typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 0xffffffff;
 function sentence(bytes: Uint8Array, key?: string): Sentence {
   let value: Record<string, unknown>;
   try {
@@ -19,31 +24,21 @@ function sentence(bytes: Uint8Array, key?: string): Sentence {
   }
   if (!value || typeof value !== "object" || Array.isArray(value))
     fail("Element");
-  for (const name of [
-    "uuid",
-    "hitokoto",
-    "type",
-    "from",
-    "creator",
-    "commit_from",
-    "created_at",
-  ]) {
-    const v = value[name];
-    if (typeof v !== "string" || !v.isWellFormed()) fail("Element");
-  }
-  const author = value.from_who;
-  if (author !== null && (typeof author !== "string" || !author.isWellFormed()))
+  if (
+    !wellFormed(value.uuid) ||
+    !wellFormed(value.hitokoto) ||
+    !wellFormed(value.type) ||
+    !wellFormed(value.from) ||
+    !wellFormed(value.creator) ||
+    !wellFormed(value.commit_from) ||
+    !wellFormed(value.created_at) ||
+    (value.from_who !== null && !wellFormed(value.from_who)) ||
+    !u32(value.id) ||
+    !u32(value.creator_uid) ||
+    !u32(value.reviewer) ||
+    !u32(value.length)
+  )
     fail("Element");
-  for (const name of ["id", "creator_uid", "reviewer", "length"]) {
-    const v = value[name];
-    if (
-      typeof v !== "number" ||
-      !Number.isInteger(v) ||
-      v < 0 ||
-      v > 0xffffffff
-    )
-      fail("Element");
-  }
   if (key !== undefined && value.type !== key) fail("TypeMismatch");
   return value as unknown as Sentence;
 }
@@ -83,6 +78,7 @@ export class JsDecoder implements ChunkDecoder {
           const part = chunk.subarray(start, i + 1);
           let complete = part;
           if (this.saved) {
+            this.reserve(this.saved + part.length);
             this.scratch!.set(part, this.saved);
             complete = this.scratch!.subarray(0, this.saved + part.length);
           }
@@ -126,11 +122,22 @@ export class JsDecoder implements ChunkDecoder {
     if (this.state === "object") {
       const part = chunk.subarray(start);
       if (this.saved + part.length > this.limit) fail("ElementTooLarge");
-      this.scratch ??= new Uint8Array(this.limit);
-      this.scratch.set(part, this.saved);
+      this.reserve(this.saved + part.length);
+      this.scratch!.set(part, this.saved);
       this.saved += part.length;
     }
     return output;
+  }
+  private reserve(size: number) {
+    if ((this.scratch?.length ?? 0) >= size) return;
+    const next = new Uint8Array(
+      Math.min(
+        this.limit,
+        Math.max(size, 256, (this.scratch?.length ?? 0) * 2),
+      ),
+    );
+    if (this.scratch) next.set(this.scratch.subarray(0, this.saved));
+    this.scratch = next;
   }
   finish() {
     if (this.state !== "done") fail("UnexpectedEof");

@@ -1,4 +1,4 @@
-name: "[Bench] Bundle parser engines"
+name: "[Bench] TypeScript bundle parser"
 on:
   workflow_dispatch:
 permissions:
@@ -24,6 +24,7 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
@@ -38,9 +39,8 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install -y hyperfine time
-          rustup target add wasm32-unknown-unknown
-          cargo install wasm-bindgen-cli --version 0.2.114 --locked
-      - run: python bench/node/build.py --http
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm build:parser
       - run: node bench/node/fetch-dataset.ts
       - run: python bench/node/benchmark.py
       - run: node bench/node/public-smoke.ts >> bench/node/results/benchmark.jsonl
@@ -49,36 +49,4 @@ jobs:
         if: always()
         with:
           name: bench-${{ matrix.os }}
-          path: bench/node/results/
-  compiled-smoke:
-    strategy:
-      fail-fast: false
-      matrix:
-        os:
-          [
-            ubuntu-latest,
-            ubuntu-24.04-arm,
-            macos-15-intel,
-            macos-15,
-            windows-latest,
-          ]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version: 26
-      - uses: oven-sh/setup-bun@v2.2.0
-        with:
-          bun-version: 1.4.5
-      - run: rustup target add wasm32-unknown-unknown
-      - run: cargo install wasm-bindgen-cli --version 0.2.114 --locked
-      - run: python bench/node/build.py
-      - run: node bench/node/fetch-dataset.ts
-      - run: python bench/node/smoke.py
-      - uses: actions/upload-artifact@v7.0.2
-        if: always()
-        with:
-          name: smoke-${{ matrix.os }}
           path: bench/node/results/

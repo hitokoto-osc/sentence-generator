@@ -1,24 +1,59 @@
-import { createReadStream } from "node:fs";
+import { open } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { resolve, join } from "node:path";
 import type {
   Categories,
   Sentence,
   VersionData,
+  CategoriesRecord,
+} from "./types.js";
+import { JsDecoder } from "./engine.js";
+import { ParseError } from "./error.js";
+
+export { ParseError, type ParseErrorCode } from "./error.js";
+export type {
+  Categories,
+  Category,
+  Sentence,
+  Sentences,
+  VersionData,
   SentenceRecord,
   CategoriesRecord,
-} from "../../../bindings/typescript/bundle.ts";
-import { JsDecoder, type ChunkDecoder } from "./engine.ts";
+} from "./types.js";
 
-export type Engine = (limit: number, key?: string) => ChunkDecoder;
 export type Source = { dir: string } | { index: string | URL; files?: string };
 export type Options = {
-  engine?: Engine;
   chunkSize?: number;
   elementLimit?: number;
   indexLimit?: number;
+  timeoutMs?: number;
 };
+export type Expected = { sha256?: string; size?: number };
+export type ReadOptions = { expected?: Expected };
+export type SentenceOptions = ReadOptions & { batch?: number };
 
+export interface Bundle {
+  readonly version: VersionData;
+  categories(options?: ReadOptions): Promise<Categories>;
+  sentences(
+    key: string,
+    options?: ReadOptions & { batch?: undefined },
+  ): AsyncIterable<Sentence>;
+  sentences(
+    key: string,
+    options: SentenceOptions & { batch: number },
+  ): AsyncIterable<Sentence[]>;
+  sentences(
+    key: string,
+    options: SentenceOptions,
+  ): AsyncIterable<Sentence | Sentence[]>;
+}
+const fail = (
+  code: ConstructorParameters<typeof ParseError>[0],
+  location?: string,
+): never => {
+  throw new ParseError(code, { location });
+};
 function recordPath(path: string) {
   const relative = path.startsWith("./") ? path.slice(2) : path;
   if (
@@ -26,137 +61,345 @@ function recordPath(path: string) {
       .split("/")
       .some((p) => !p || p === "." || p === ".." || /[:\\\x00]/.test(p))
   )
-    throw Error("InvalidRecordPath");
+    fail("InvalidRecordPath");
   return relative;
 }
 function httpUrl(text: string | URL) {
-  const url = new URL(text);
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    return fail("InvalidUrl");
+  }
   if (
     !["https:", "http:"].includes(url.protocol) ||
     url.username ||
     url.password
   )
-    throw Error("InvalidUrl");
+    fail("InvalidUrl");
   return url;
 }
-async function* read(location: string | URL, chunkSize: number) {
+function label(location: string | URL) {
+  if (typeof location === "string") return location;
+  const safe = new URL(location);
+  safe.search = "";
+  safe.hash = "";
+  return safe.href;
+}
+async function* read(
+  location: string | URL,
+  chunkSize: number,
+  timeoutMs: number,
+): AsyncGenerator<Uint8Array> {
+  const where = label(location);
   if (typeof location === "string") {
-    yield* createReadStream(location, { highWaterMark: chunkSize });
+    let file;
+    try {
+      file = await open(location, "r");
+    } catch {
+      return fail("Io", where);
+    }
+    const buffer = Buffer.allocUnsafe(chunkSize);
+    try {
+      while (true) {
+        let n: number;
+        try {
+          ({ bytesRead: n } = await file.read(buffer, 0, buffer.length, null));
+        } catch {
+          return fail("Io", where);
+        }
+        if (n === 0) break;
+        yield buffer.subarray(0, n);
+      }
+    } finally {
+      await file.close();
+    }
   } else {
-    const response = await fetch(location, {
-      headers: { "Accept-Encoding": "gzip" },
-    });
-    if (response.status !== 200 || !response.body) throw Error("HttpStatus");
+    let response: Response;
+    try {
+      response = await fetch(location, {
+        headers: { "Accept-Encoding": "gzip" },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch {
+      return fail("Http", where);
+    }
+    if (response.status !== 200 || !response.body) {
+      await response.body?.cancel();
+      throw new ParseError("HttpStatus", {
+        location: where,
+        actual: response.status,
+      });
+    }
     const reader = response.body.getReader();
     try {
       while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
+        let result: ReadableStreamReadResult<Uint8Array>;
+        try {
+          result = await reader.read();
+        } catch {
+          return fail("Http", where);
+        }
+        if (result.done) break;
+        const value = result.value;
         for (let i = 0; i < value.length; i += chunkSize)
           yield value.subarray(i, i + chunkSize);
       }
     } finally {
-      await reader.cancel();
+      try {
+        await reader.cancel();
+      } catch {
+        /* preserve primary error */
+      }
       reader.releaseLock();
     }
   }
 }
-function integrity(record?: CategoriesRecord | SentenceRecord) {
-  const hash = createHash("sha256");
+const asObject = (v: unknown): Record<string, unknown> => {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return fail("Index");
+  return v as Record<string, unknown>;
+};
+const str = (v: unknown): string => {
+  if (typeof v !== "string" || !v.isWellFormed()) return fail("Index");
+  return v;
+};
+const integer = (v: unknown): number => {
+  if (typeof v !== "number" || !Number.isSafeInteger(v)) return fail("Index");
+  return v;
+};
+const unsigned = (v: unknown, max = Number.MAX_SAFE_INTEGER): number => {
+  const n = integer(v);
+  if (n < 0 || n > max) return fail("Index");
+  return n;
+};
+const array = (v: unknown): unknown[] => {
+  if (!Array.isArray(v)) return fail("Index");
+  return v;
+};
+function record(v: unknown): CategoriesRecord {
+  const r = asObject(v);
+  const path = str(r.path),
+    timestamp = integer(r.timestamp);
+  recordPath(path);
+  if (r.sha256 != null) str(r.sha256);
+  if (r.size != null) unsigned(r.size);
+  return { ...r, path, timestamp } as CategoriesRecord;
+}
+// SemVer syntax, including nonzero-prefix rules for numeric prerelease identifiers.
+const semver =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+function versionData(v: unknown): VersionData {
+  const obj = asObject(v);
+  const protocol = str(obj.protocol_version),
+    version = str(obj.bundle_version);
+  const p = semver.exec(protocol);
+  if (!p || p[1] !== "1" || p[2] !== "0" || p[4]) fail("UnsupportedProtocol");
+  if (!semver.test(version)) fail("InvalidBundleVersion");
+  const categories = record(obj.categories);
+  const keys = new Set<string>();
+  const sentences = array(obj.sentences).map((v) => {
+    const r = asObject(v),
+      key = str(r.key);
+    if (keys.has(key)) fail("DuplicateCategory");
+    keys.add(key);
+    return { ...record(v), name: str(r.name), key };
+  });
+  return {
+    ...obj,
+    protocol_version: protocol,
+    bundle_version: version,
+    updated_at: integer(obj.updated_at),
+    categories,
+    sentences,
+  };
+}
+function categoriesData(v: unknown): Categories {
+  return array(v).map((v) => {
+    const r = asObject(v),
+      path = str(r.path);
+    recordPath(path);
+    return {
+      ...r,
+      id: unsigned(r.id, 0xffffffff),
+      name: str(r.name),
+      desc: str(r.desc),
+      key: str(r.key),
+      created_at: str(r.created_at),
+      updated_at: str(r.updated_at),
+      path,
+    };
+  });
+}
+function combine(record: CategoriesRecord, supplied?: Expected): Expected {
+  if (supplied?.size !== undefined) unsigned(supplied.size);
+  if (supplied?.sha256 !== undefined) str(supplied.sha256);
+  if (
+    (record.size != null &&
+      supplied?.size !== undefined &&
+      record.size !== supplied.size) ||
+    (record.sha256 != null &&
+      supplied?.sha256 !== undefined &&
+      record.sha256 !== supplied.sha256)
+  )
+    fail("ConflictingExpected", record.path);
+  return {
+    size: record.size ?? supplied?.size,
+    sha256: record.sha256 ?? supplied?.sha256,
+  };
+}
+function integrity(expected: Expected, location: string) {
+  const hash = expected.sha256 === undefined ? undefined : createHash("sha256");
   let size = 0;
   return {
     push(chunk: Uint8Array) {
-      hash.update(chunk);
+      hash?.update(chunk);
       size += chunk.length;
     },
     finish() {
-      if (record?.size != null && record.size !== size)
-        throw Error("SizeMismatch");
-      if (record?.sha256 != null && record.sha256 !== hash.digest("base64"))
-        throw Error("IntegrityMismatch");
+      if (expected.size !== undefined && size !== expected.size)
+        throw new ParseError("SizeMismatch", {
+          location,
+          expected: expected.size,
+          actual: size,
+        });
+      if (hash) {
+        const actual = hash.digest("base64");
+        if (actual !== expected.sha256)
+          throw new ParseError("IntegrityMismatch", {
+            location,
+            expected: expected.sha256,
+            actual,
+          });
+      }
     },
   };
 }
-export async function openBundle(source: Source, options: Options = {}) {
-  const chunkSize = options.chunkSize ?? 16384;
-  const elementLimit = options.elementLimit ?? 65536;
-  const indexLimit = options.indexLimit ?? 1048576;
-  const engine = options.engine ?? ((limit, key) => new JsDecoder(limit, key));
-  if (
-    [chunkSize, elementLimit, indexLimit].some(
-      (n) => !Number.isSafeInteger(n) || n <= 0,
-    )
-  )
-    throw Error("InvalidLimit");
-  const small = async <T>(
+function positive(n: number) {
+  if (!Number.isSafeInteger(n) || n <= 0) fail("InvalidLimit");
+}
+export async function openBundle(
+  source: Source,
+  options: Options = {},
+): Promise<Bundle> {
+  const chunkSize = options.chunkSize ?? 16384,
+    elementLimit = options.elementLimit ?? 65536,
+    indexLimit = options.indexLimit ?? 1048576,
+    timeoutMs = options.timeoutMs ?? 30000;
+  for (const n of [chunkSize, elementLimit, indexLimit, timeoutMs]) positive(n);
+  // AbortSignal.timeout accepts a 32-bit interval.
+  if (timeoutMs > 0x7fffffff) fail("InvalidLimit");
+  const root = "dir" in source ? resolve(source.dir) : undefined;
+  const index =
+    "dir" in source ? join(root!, "version.json") : httpUrl(source.index);
+  const small = async (
     location: string | URL,
-    record?: CategoriesRecord,
-  ): Promise<T> => {
+    expected: Expected = {},
+  ): Promise<unknown> => {
+    const check = integrity(expected, label(location));
     let size = 0;
-    const chunks: Uint8Array[] = [];
-    const check = integrity(record);
-    for await (const chunk of read(location, chunkSize)) {
+    const parts: Uint8Array[] = [];
+    for await (const chunk of read(
+      location,
+      Math.min(chunkSize, 4096),
+      timeoutMs,
+    )) {
       size += chunk.length;
-      if (size > indexLimit) throw Error("IndexTooLarge");
-      chunks.push(chunk);
+      if (size > indexLimit) fail("IndexTooLarge", label(location));
+      parts.push(Uint8Array.from(chunk));
       check.push(chunk);
     }
     check.finish();
-    return JSON.parse(
-      new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)),
-    );
+    try {
+      return JSON.parse(
+        new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+          Buffer.concat(parts, size),
+        ),
+      );
+    } catch {
+      return fail("Index", label(location));
+    }
   };
-  const version = await small<VersionData>(
-    "dir" in source
-      ? join(resolve(source.dir), "version.json")
-      : httpUrl(source.index),
-  );
-  if (
-    !/^1\.0\.(0|[1-9]\d*)(?:\+[0-9A-Za-z.-]+)?$/.test(version.protocol_version)
-  )
-    throw Error("UnsupportedProtocol");
-  if (!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?$/.test(version.bundle_version))
-    throw Error("InvalidBundleVersion");
-  recordPath(version.categories.path);
-  const records = new Map<string, SentenceRecord>();
-  for (const record of version.sentences) {
-    recordPath(record.path);
-    if (records.has(record.key)) throw Error("DuplicateCategory");
-    records.set(record.key, record);
-  }
+  const version = versionData(await small(index));
+  const records = new Map(version.sentences.map((r) => [r.key, { ...r }]));
+  const categoryRecord = { ...version.categories };
+  // Snapshot the validated template and index; caller mutations cannot redirect a later read.
+  const base =
+    typeof index === "string"
+      ? undefined
+      : "files" in source && source.files
+        ? httpUrl(
+            source.files.replaceAll("{bundle_version}", version.bundle_version),
+          )
+        : new URL("./", index);
+  if (base && !base.pathname.endsWith("/")) base.pathname += "/";
   const location = (path: string): string | URL => {
     const parts = recordPath(path).split("/");
-    if ("dir" in source) return join(resolve(source.dir), ...parts);
-    const base = source.files
-      ? httpUrl(
-          source.files.replaceAll("{bundle_version}", version.bundle_version),
-        )
-      : new URL("./", httpUrl(source.index));
-    if (!base.pathname.endsWith("/")) base.pathname += "/";
-    base.pathname += parts.map(encodeURIComponent).join("/");
-    return base;
+    if (root !== undefined) return join(root, ...parts);
+    const url = new URL(base!);
+    url.pathname += parts.map(encodeURIComponent).join("/");
+    return url;
   };
+  async function* sentencesImpl(
+    key: string,
+    options: SentenceOptions = {},
+  ): AsyncGenerator<Sentence | Sentence[]> {
+    const record = records.get(key);
+    if (!record) return fail("UnknownCategory");
+    const batchSize = options.batch;
+    if (batchSize !== undefined) positive(batchSize);
+    const decoder = new JsDecoder(elementLimit, key),
+      check = integrity(combine(record, options.expected), record.path);
+    let batch: Sentence[] = [];
+    for await (const chunk of read(
+      location(record.path),
+      chunkSize,
+      timeoutMs,
+    )) {
+      check.push(chunk);
+      for (const item of decoder.push(chunk)) {
+        if (batchSize === undefined) {
+          yield item;
+          continue;
+        }
+        batch.push(item);
+        if (batch.length === batchSize) {
+          yield batch;
+          batch = [];
+        }
+      }
+    }
+    decoder.finish();
+    if (batch.length) yield batch;
+    check.finish();
+  }
+  function sentences(
+    key: string,
+    options?: ReadOptions & { batch?: undefined },
+  ): AsyncIterable<Sentence>;
+  function sentences(
+    key: string,
+    options: SentenceOptions & { batch: number },
+  ): AsyncIterable<Sentence[]>;
+  function sentences(
+    key: string,
+    options: SentenceOptions,
+  ): AsyncIterable<Sentence | Sentence[]>;
+  function sentences(
+    key: string,
+    options?: SentenceOptions,
+  ): AsyncIterable<Sentence | Sentence[]> {
+    return sentencesImpl(key, options);
+  }
   return {
     version,
-    async categories() {
-      const categories = await small<Categories>(
-        location(version.categories.path),
-        version.categories,
+    async categories(options) {
+      return categoriesData(
+        await small(
+          location(categoryRecord.path),
+          combine(categoryRecord, options?.expected),
+        ),
       );
-      for (const c of categories) recordPath(c.path);
-      return categories;
     },
-    async *sentences(key: string): AsyncGenerator<Sentence> {
-      const record = records.get(key);
-      if (!record) throw Error("UnknownCategory");
-      const impl = engine(elementLimit, key),
-        check = integrity(record);
-      for await (const chunk of read(location(record.path), chunkSize)) {
-        check.push(chunk);
-        for (const item of impl.push(chunk)) yield item;
-      }
-      impl.finish();
-      check.finish();
-    },
+    sentences,
   };
 }

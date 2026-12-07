@@ -1,6 +1,6 @@
 import { createConnection } from "node:net";
 import { once } from "node:events";
-import type { Sentence } from "../../bindings/typescript/bundle.ts";
+import type { Sentence } from "@hitokoto/bundle-parser/types";
 function command(...values: string[]) {
   return Buffer.concat([
     Buffer.from(`*${values.length}\r\n`),

@@ -25,8 +25,9 @@ its Rust HTTP payload is considerably larger than the transport-free addon.
 | Gzip median decode (ms)    |  +3.8 |  +0.6 |
 | Redis full-sync savings    | 0.24% | 0.72% |
 
-This is the P5 recommendation only. Do not publish or productize before the
-maintainer confirms D1.
+The maintainer confirmed pure TS for P6. The original native prototypes and
+manual benchmark implementation are preserved in the historical commit identified below;
+P6 removes them from the final tree and keeps the measured results here.
 
 ## Reproducible method and provenance
 
@@ -58,10 +59,12 @@ the workflow is manual only in the final PR.
   below means uncompressed source/native/wasm artifacts, excluding packaging
   metadata and shared adapter code; no package is published.
 
-Run `python bench/node/build.py --http`, `node bench/node/fetch-dataset.ts`,
+To reproduce the historical native matrix, use commit `9c795363` and run
+`python bench/node/build.py --http`, `node bench/node/fetch-dataset.ts`,
 and `python bench/node/benchmark.py` on Linux (Node 24 and 26 paths in
 NODE24/NODE26, Bun 1.4.5, GNU time, hyperfine, disposable Redis 7 on 16379).
 `python bench/node/smoke.py` tests the compiled binaries outside the checkout.
+The final manual workflow measures B0 and the productized TS package only.
 Unknown fields are preserved by TS and ignored by Rust; duplicate JSON keys
 are unspecified. Rows are provisional until the file is exhausted.
 
@@ -255,3 +258,16 @@ The parser's isolated Rust heap checks separately show 17,792 B synchronous
 M1 and 17,320 B M2 (16,040,001 B synthetic), vs 1,581,086 B full read.
 See testing.md for async fs and gzip/identity transport budgets, and for
 the Brotli comparison.
+
+## P6 package RSS regression gate (separate from historical P5 matrix)
+
+The product package is precompiled ESM, so the P6 baseline is a child
+which imports the package but does not decode. The original D1 <=50% and
+D3-D1 <=2 MiB gates were not achievable reliably by process RSS even without
+retaining rows: WSL Node26 increments 15,456 KiB (B0 D1), 10,452 KiB (J D1)
+and 13,688 KiB (J D3) on first five-process measurement. The maintainer
+approved D3 J/B0 <=25% and J D3-D1 <=4 MiB instead, specifically to distinguish
+whole-file materialization from constant runtime noise. See testing.md
+for five-sample local measurements and CI gate. P5's empty-process baseline
+and timing records above remain unchanged; do not compare their absolute
+increments directly to P6's package-import baseline.
