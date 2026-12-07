@@ -1,0 +1,66 @@
+/// Index of the categories file.
+#[derive(
+    Clone,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    specta::Type,
+    schemars::JsonSchema,
+)]
+pub struct CategoriesRecord {
+    /// Relative file path.
+    pub path: String,
+    /// Last changed, Unix milliseconds.
+    pub timestamp: i64,
+}
+
+/// Index of one category sentence file.
+#[derive(
+    Clone,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    specta::Type,
+    schemars::JsonSchema,
+)]
+pub struct SentenceRecord {
+    /// Display name.
+    pub name: String,
+    /// Category key.
+    pub key: String,
+    /// Relative file path.
+    pub path: String,
+    /// Last changed, Unix milliseconds.
+    pub timestamp: i64,
+}
+
+/// Bundle protocol and release metadata.
+#[derive(
+    Clone,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    specta::Type,
+    schemars::JsonSchema,
+)]
+pub struct VersionData {
+    /// Protocol version.
+    pub protocol_version: String,
+    /// Release version.
+    pub bundle_version: String,
+    /// Last release, Unix milliseconds.
+    pub updated_at: i64,
+    /// Category file index.
+    pub categories: CategoriesRecord,
+    /// Sentence file indexes.
+    pub sentences: Vec<SentenceRecord>,
+}

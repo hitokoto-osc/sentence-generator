@@ -1,0 +1,90 @@
+{
+  "$comment": "Generated from Rust types. Do not edit.",
+  "$defs": {
+    "CategoriesRecord": {
+      "description": "Index of the categories file.",
+      "properties": {
+        "path": {
+          "description": "Relative file path.",
+          "type": "string"
+        },
+        "timestamp": {
+          "description": "Last changed, Unix milliseconds.",
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "timestamp"
+      ],
+      "type": "object"
+    },
+    "SentenceRecord": {
+      "description": "Index of one category sentence file.",
+      "properties": {
+        "key": {
+          "description": "Category key.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Display name.",
+          "type": "string"
+        },
+        "path": {
+          "description": "Relative file path.",
+          "type": "string"
+        },
+        "timestamp": {
+          "description": "Last changed, Unix milliseconds.",
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "key",
+        "path",
+        "timestamp"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Bundle protocol and release metadata.",
+  "properties": {
+    "bundle_version": {
+      "description": "Release version.",
+      "type": "string"
+    },
+    "categories": {
+      "$ref": "#/$defs/CategoriesRecord",
+      "description": "Category file index."
+    },
+    "protocol_version": {
+      "description": "Protocol version.",
+      "type": "string"
+    },
+    "sentences": {
+      "description": "Sentence file indexes.",
+      "items": {
+        "$ref": "#/$defs/SentenceRecord"
+      },
+      "type": "array"
+    },
+    "updated_at": {
+      "description": "Last release, Unix milliseconds.",
+      "format": "int64",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "protocol_version",
+    "bundle_version",
+    "updated_at",
+    "categories",
+    "sentences"
+  ],
+  "title": "VersionData",
+  "type": "object"
+}

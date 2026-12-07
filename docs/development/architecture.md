@@ -1,0 +1,15 @@
+# Architecture
+
+The workspace is split into pure bundle-schema (protocol data and JSON) and generator (configuration, storage, bundle I/O, git and orchestration).
+The generator depends on the schema; schema never imports generator.
+Storage reads database records and transforms them into schema snapshots; the pipeline works only with snapshots.
+Use runtime table identifiers validated at the storage boundary and explicit dependency injection.
+Per-round state is loaded from the synchronized disk repository, not retained across iterations.
+
+## P0 spikes
+
+- S1: SeaORM 2.0.4 EntityName::table_name returns a static name, so the proposed OnceLock is process-global and cannot accommodate independent source instances. Use the planned fallback: SeaORM FromQueryResult records with SeaQuery Alias and a validated per-source table name. SQLite probe reads two distinct tables successfully.
+- S2: Specta rc.28 and specta-typescript 0.0.15 export required nullable from_who and rustdoc; a per-export i64-to-Number remapper gives non-null number (f64 override would allow null). Schemars 1.2.3 Serialize contract emits required nullable keys and date-time annotations. specta-jsonschema 0.0.6 emits required and nullable shapes, but does not infer date-time formats for String; keep Schemars and verify both outputs.
+- S3: full version.json, categories.json and sentences/a.json from public bundle tag v1.0.1392 round-trip byte-for-byte (fixture files unmodified). Synthetic HTML, U+2028/U+2029 and emoji escape test passes.
+- S4: disposable MySQL 8, global time zone +08:00, TIMESTAMP(6) 2020-05-15 10:52:50.929000. Go driver (original module version) outputs 2020-05-15T10:52:50.929Z. SeaORM/SQLx 0.9.1 defaults to +00:00 and outputs 2020-05-15T02:52:50.929Z. MySqlConnectOptions::timezone(None) retains +08:00 and OffsetDateTime decodes to the identical Go result. PrimitiveDateTime rejects TIMESTAMP. Use OffsetDateTime in legacy records and preserve server session zone. No production database was used.
+

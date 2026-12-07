@@ -1,0 +1,22 @@
+[package]
+name = "hitokoto-bundle-schema"
+version = "1.0.0"
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+schemars.workspace = true
+
+[dev-dependencies]
+specta-typescript.workspace = true
+specta-jsonschema = "0.0.6"
+sea-orm = { workspace = true, features = ["macros", "sqlx-sqlite", "sqlx-mysql", "with-time", "runtime-tokio-rustls"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+specta-serde = "=0.0.15"
+
+time = { version = "0.3", features = ["formatting"] }
+specta-util = "=0.0.15"
+jsonschema = { version = "0.64", default-features = false }

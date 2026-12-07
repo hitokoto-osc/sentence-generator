@@ -1,0 +1,1 @@
+crates/bundle-schema/tests/fixtures/*.json -text
