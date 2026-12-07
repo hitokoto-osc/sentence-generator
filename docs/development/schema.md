@@ -18,6 +18,8 @@ required keys, and remaps Specta i64 and u64 values to TypeScript numbers.
 Never use floating-point overrides for integer timestamps: Specta maps
 floating-point values to number or null.
 
+The decoder requires the nullable from_who key to be present; null is valid.
+
 From protocol 1.0.1, CategoriesRecord and SentenceRecord carry optional
 sha256 (standard base64) and size (original byte count) fields.
 Absent values are omitted on serialization; old 1.0.0 files remain valid.

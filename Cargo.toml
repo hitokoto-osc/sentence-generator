@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/generator", "crates/bundle-schema"]
+members = ["crates/generator", "crates/bundle-schema", "crates/bundle-parser"]
 resolver = "2"
 
 [workspace.package]

@@ -1,0 +1,1 @@
+d.json: public sentences-bundle tag v1.0.1400, 822017 bytes; SHA256 (base64) sEBYD/8PoLgZ4GiFCc6OTMT6+UVwuZ/4DGMBhEt1el8=, verified against jsDelivr data API. synthetic-row.json is one representative compact row from the same fixture.
