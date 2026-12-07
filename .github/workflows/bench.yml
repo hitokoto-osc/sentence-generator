@@ -1,8 +1,6 @@
 name: "[Bench] Bundle parser engines"
 on:
   workflow_dispatch:
-  push:
-    branches: [feat/bundle-parser]
 permissions:
   contents: read
 

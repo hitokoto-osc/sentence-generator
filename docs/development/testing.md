@@ -56,3 +56,9 @@ The gzip path has tighter independent ceilings of 640 KiB peak and
 384 KiB difference, allowing adaptive buffering of compressed data.
 Direct decoder comparison for the same d.json: gzip 93,862 B, Brotli
 1,169,453 B (lgwin=22); HTTP requests therefore advertise only gzip.
+
+After protocol 1.0.1 metadata fields were added, the Windows workspace-wide
+M3 peak was 13,655 B, still below its 32 KiB budget. On Linux CI runs the
+stream_dir example with GNU time -v as a non-threshold process RSS observation.
+The escaped conformance vector intentionally contains CRLF and trailing JSON
+whitespace; git diff --check reports them and they must not be normalized.
