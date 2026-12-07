@@ -68,7 +68,7 @@ jobs:
           mkdir -p release
           for dir in artifacts/generator-*; do
             name="$(basename "$dir")"
-            cp Readme.md data/config.example.toml "$dir/"
+            cp Readme.md LICENSE data/config.example.toml "$dir/"
             if [ -f "$dir/generator.exe" ]; then
               (cd "$dir" && zip -r "../../release/$name.zip" .)
             else

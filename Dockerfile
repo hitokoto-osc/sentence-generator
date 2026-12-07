@@ -6,7 +6,7 @@ COPY crates ./crates
 COPY data/config.example.toml ./data/config.example.toml
 ARG BUILD_TAG=unknown
 ARG BUILD_COMMIT_TIME=unknown
-ARG BUILD_VERSION=0.1.0
+ARG BUILD_VERSION=2.0.0
 ENV GENERATOR_BUILD_TAG=$BUILD_TAG GENERATOR_COMMIT_TIME=$BUILD_COMMIT_TIME GENERATOR_BUILD_VERSION=$BUILD_VERSION
 RUN cargo build --locked --release -p hitokoto-sentence-generator --bin generator
 
