@@ -116,6 +116,7 @@ jobs:
           if-no-files-found: warn
       - if: matrix.runtime == 'node26'
         run: |
+          node packages/bundle-parser/test/release-tag.mjs
           node packages/bundle-parser/test/pack.mjs
 
   compiled:
