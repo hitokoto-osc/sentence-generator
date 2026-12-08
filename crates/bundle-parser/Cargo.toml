@@ -7,7 +7,10 @@ license.workspace = true
 publish = false
 
 [features]
-default = []
+default = ["fs"]
+async = ["dep:bytes", "dep:futures-core", "dep:futures-util", "dep:semver"]
+fs = ["async", "dep:tokio"]
+http = ["async", "dep:reqwest", "dep:url"]
 
 [dependencies]
 hitokoto-bundle-schema = { path = "../bundle-schema", default-features = false }
@@ -17,5 +20,17 @@ sha2 = "0.11"
 base64 = "0.22"
 snafu = "0.9"
 
+bytes = { version = "1", optional = true }
+futures-core = { version = "0.3", optional = true }
+futures-util = { version = "0.3", optional = true }
+semver = { version = "1", optional = true }
+tokio = { version = "1", features = ["fs", "io-util"], optional = true }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "gzip", "stream"], optional = true }
+url = { version = "2", optional = true }
+
 [dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt", "net", "io-util", "fs"] }
+flate2 = "1"
+brotli = "8"
+tempfile = "3"
 dhat = "0.3.3"

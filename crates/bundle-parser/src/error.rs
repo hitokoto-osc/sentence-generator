@@ -59,11 +59,31 @@ pub enum ParseError {
         expected: String,
         actual: String,
     },
+    #[snafu(display("caller integrity expectation conflicts with index at {location}"))]
+    ConflictingExpected { location: String },
     #[snafu(display("size mismatch at {location}: expected {expected}, actual {actual}"))]
     SizeMismatch {
         location: String,
         expected: u64,
         actual: u64,
+    },
+    #[cfg(feature = "http")]
+    #[snafu(display("HTTP error at {url}: {source}"))]
+    Http { url: String, source: reqwest::Error },
+    #[cfg(feature = "http")]
+    #[snafu(display("HTTP status {status} at {url}"))]
+    HttpStatus { url: String, status: u16 },
+    #[cfg(feature = "http")]
+    #[snafu(display("invalid HTTP URL or file-base template"))]
+    InvalidUrl,
+    #[snafu(display("invalid bundle version {version}"))]
+    InvalidBundleVersion { version: String },
+    #[snafu(display("duplicate category key {key}"))]
+    DuplicateCategory { key: String },
+    #[snafu(display("invalid index at {location}: {source}"))]
+    Index {
+        location: String,
+        source: serde_json::Error,
     },
     #[snafu(display("limit {field} must be nonzero"))]
     InvalidLimit { field: &'static str },

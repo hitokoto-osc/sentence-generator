@@ -27,6 +27,14 @@ jobs:
 
       - if: runner.os == 'Linux'
         run: |
+          cargo build --locked -p hitokoto-bundle-parser --example stream_dir
+          mkdir -p "$RUNNER_TEMP/parser-rss/sentences"
+          cp crates/bundle-schema/tests/fixtures/version.json "$RUNNER_TEMP/parser-rss/version.json"
+          cp crates/bundle-parser/tests/fixtures/d.json "$RUNNER_TEMP/parser-rss/sentences/d.json"
+          /usr/bin/time -v target/debug/examples/stream_dir "$RUNNER_TEMP/parser-rss" d
+
+      - if: runner.os == 'Linux'
+        run: |
           rustup target add wasm32-unknown-unknown
           cargo build --locked -p hitokoto-bundle-parser --no-default-features --target wasm32-unknown-unknown
 

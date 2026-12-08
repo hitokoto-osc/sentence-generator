@@ -14,3 +14,10 @@ pub use decode::{DecodedSummary, ElementDecoder, Expected, SentenceDecoder};
 pub use error::{FrameErrorKind, ParseError};
 pub use limits::Limits;
 pub use read::SentenceIter;
+
+#[cfg(feature = "async")]
+pub mod bundle;
+#[cfg(feature = "async")]
+pub mod source;
+#[cfg(feature = "async")]
+pub use bundle::{Bundle, OpenOptions, SentenceStream};
