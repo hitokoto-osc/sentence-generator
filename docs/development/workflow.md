@@ -25,29 +25,39 @@ The leading ./ is required to distinguish a local tarball from npm's GitHub
 user/repository shorthand.
 
 The parser release workflow prepares an immutable tarball before the
-separate publish job. Configure the GitHub environment named npm with
-required reviewers before authorizing a first tag. Only the publish job
-has OIDC id-token write permission. The package has no runtime dependencies.
+separate publish job. Only the publish job has OIDC id-token write
+permission and uses the GitHub environment named npm. The package has
+no runtime dependencies.
 
-Maintainer prerequisites before a separately authorized publish:
+Version 0.1.0 was published with provenance in
+[release run 47972347008](https://github.com/hitokoto-osc/sentence-generator/actions/runs/47972347008).
+The maintainer configured npm trusted publishing for @hitokoto/bundle-parser
+(GitHub owner hitokoto-osc, repository sentence-generator, workflow
+release-bundle-parser-js.yml, environment npm). The one-time bootstrap
+token was revoked and its NPM_TOKEN environment secret removed.
 
-- Verify ownership of the @hitokoto npm scope and permission to publish
-  the package as public. npm registry returned 404 for this new name during
-  P7; the first publish may need an organization-authorized granular
-  access token with package creation/write and automation/2FA permission.
-  If needed, store it as the **npm environment secret NPM_TOKEN**, not in
-  repository files or chat. Remove it after bootstrap.
-- Configure npm trusted publishing for @hitokoto/bundle-parser after the
-  package exists (npm CLI >=11.5.1, Node >=22.14; workflow uses Node26);
-  GitHub organization hitokoto-osc, repository sentence-generator,
-  workflow filename release-bundle-parser-js.yml, environment npm.
-  Newly configured trusted publishers must successfully publish within
-  npm's configuration expiry period. Use the package owner's npm settings.
-- Confirm npm's public package/repository provenance prerequisites and
-  require explicit approval for each release. The configured publish command
-  is npm publish --provenance --access public, with trusted publishing
-  preferred and the first-release secret only as an optional fallback.
+For each subsequent separately authorized release, ensure package.json
+has the intended version, CI is green, and push the matching
+`bundle-parser-js-vX.Y.Z` tag. The workflow obtains its short-lived
+credentials from npm trusted publishing, not a configured token, and
+publishes with `npm publish ./package/*.tgz --provenance --access public`.
+No NPM_TOKEN or NODE_AUTH_TOKEN setup is needed. Keep the trusted publisher
+configuration active; check the package owner's npm settings if an
+unused configuration expires. Trusted publishing requires npm >=11.5.1
+and Node >=22.14. The workflow uses Node 26 (the successful first release
+ran npm 11.20.0) and checks the npm minimum before publishing.
+
+First-release pitfalls (resolved):
+
+- Keep the leading ./ in the tarball argument. Without it, npm interpreted
+  package/name.tgz as GitHub shorthand rather than a local file. The CI
+  download-and-publish dry-run now checks this path before release.
+- EOTP during the bootstrap publish meant npm required two-factor
+  verification; the first automation token did not permit bypass.
+  The maintainer supplied an appropriately authorized bootstrap token
+  for the first successful publish, then revoked it. Subsequent releases
+  use OIDC trusted publishing, so do not reintroduce a long-lived token.
 
 See [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) and
 [npm provenance](https://docs.npmjs.com/generating-provenance-statements/).
-Do not publish, push a release tag or configure credentials during P7.
+Only publish or push release tags when explicitly authorized.
