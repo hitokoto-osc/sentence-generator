@@ -49,6 +49,6 @@ jobs:
           path: package
       - run: |
           npm --version
-          npm publish package/*.tgz --provenance --access public
+          npm publish ./package/*.tgz --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -19,7 +19,10 @@ release workflow matches v\*. The release tag validator requires the
 package.json version to match. CI simulates both tag prefixes without
 creating any tags, builds the package, checks the npm pack dry-run list,
 installs the actual tarball offline in a disposable consumer, and checks
-runtime exports and TypeScript declarations.
+runtime exports and TypeScript declarations. CI also uploads and downloads the
+release tarball in separate jobs, then runs npm publish ./package/\*.tgz --dry-run --access public.
+The leading ./ is required to distinguish a local tarball from npm's GitHub
+user/repository shorthand.
 
 The parser release workflow prepares an immutable tarball before the
 separate publish job. Configure the GitHub environment named npm with
