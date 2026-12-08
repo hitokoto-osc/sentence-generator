@@ -48,7 +48,7 @@ jobs:
           name: parser-package
           path: package
       - run: |
-          npm --version
+          npm_version="$(npm --version)"
+          echo "npm $npm_version"
+          node -e 'const [major, minor, patch] = process.argv[1].split(".").map(Number); if (!(major > 11 || (major === 11 && (minor > 5 || (minor === 5 && patch >= 1))))) throw Error("Trusted publishing requires npm >=11.5.1")' "$npm_version"
           npm publish ./package/*.tgz --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

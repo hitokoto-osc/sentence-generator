@@ -145,7 +145,9 @@ jobs:
         with:
           name: parser-publish-dry-run
           path: package
-      - run: npm publish ./package/*.tgz --dry-run --access public
+      # Validate the downloaded tarball and CLI path, not registry version uniqueness.
+      # Actual releases retain the online check.
+      - run: npm publish ./package/*.tgz --dry-run --offline --access public
 
   compiled:
     strategy:
