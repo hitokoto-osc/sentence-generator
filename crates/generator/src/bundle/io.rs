@@ -2,7 +2,7 @@ use std::io::{Read as _, Write as _};
 
 use hitokoto_bundle_schema::{
     json,
-    v1::{Categories, Category, Sentences, VersionData},
+    v1::{Categories, Category, RecordPath, Sentences, VersionData},
 };
 use serde::{Serialize, de::DeserializeOwned};
 use vfs::VfsPath;
@@ -10,17 +10,9 @@ use vfs::VfsPath;
 use super::{BundleError, Result};
 
 pub fn resolve_bundle_path(workdir: &VfsPath, path: &str) -> Result<VfsPath> {
-    let relative = path.strip_prefix("./").unwrap_or(path);
-    if relative.is_empty()
-        || relative.starts_with('/')
-        || relative.contains('\\')
-        || relative
-            .split('/')
-            .any(|p| p.is_empty() || p == ".." || p == "." || p.contains(':'))
-    {
-        return Err(BundleError::Path { path: path.into() });
-    }
-    Ok(workdir.join(relative)?)
+    let relative =
+        RecordPath::try_from(path).map_err(|_| BundleError::Path { path: path.into() })?;
+    Ok(workdir.join(relative.as_relative())?)
 }
 pub fn read_version_json(workdir: &VfsPath) -> Result<VersionData> {
     let version: VersionData = read_json(&workdir.join("version.json")?)?;

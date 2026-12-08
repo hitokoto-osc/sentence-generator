@@ -1,7 +1,7 @@
 # Architecture
 
 The workspace is split into pure bundle-schema (protocol data and JSON) and generator (configuration, storage, bundle I/O, git and orchestration).
-The generator depends on the schema; schema never imports generator.
+The generator and streaming bundle-parser depend on the schema. The schema depends on neither; generator does not use parser because its diff requires whole snapshots. The shared RecordPath validates relative record paths without I/O.
 Storage reads database records and transforms them into schema snapshots; the pipeline works only with snapshots.
 Use runtime table identifiers validated at the storage boundary and explicit dependency injection.
 Per-round state is loaded from the synchronized disk repository, not retained across iterations.
