@@ -8,6 +8,22 @@
           "description": "Relative file path.",
           "type": "string"
         },
+        "sha256": {
+          "description": "SHA-256 of the original file bytes, standard base64.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "size": {
+          "description": "Original file size in bytes.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "timestamp": {
           "description": "Last changed, Unix milliseconds.",
           "format": "int64",
@@ -34,6 +50,22 @@
         "path": {
           "description": "Relative file path.",
           "type": "string"
+        },
+        "sha256": {
+          "description": "SHA-256 of the original file bytes, standard base64.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "size": {
+          "description": "Original file size in bytes.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "timestamp": {
           "description": "Last changed, Unix milliseconds.",

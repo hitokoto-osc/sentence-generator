@@ -9,6 +9,10 @@ export type CategoriesRecord = {
 	path: string,
 	/**  Last changed, Unix milliseconds. */
 	timestamp: number,
+	/**  SHA-256 of the original file bytes, standard base64. */
+	sha256?: string | null,
+	/**  Original file size in bytes. */
+	size?: number | null,
 };
 
 /**  A bundle category. */
@@ -67,6 +71,10 @@ export type SentenceRecord = {
 	path: string,
 	/**  Last changed, Unix milliseconds. */
 	timestamp: number,
+	/**  SHA-256 of the original file bytes, standard base64. */
+	sha256?: string | null,
+	/**  Original file size in bytes. */
+	size?: number | null,
 };
 
 /**  Bundle protocol and release metadata. */

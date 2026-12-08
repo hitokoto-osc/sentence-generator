@@ -14,6 +14,10 @@ git diff -- bindings/
 ```
 
 The exporter uses the Schemars serialization contract, preserving nullable
-required keys, and remaps only Specta i64 values to TypeScript numbers.
+required keys, and remaps Specta i64 and u64 values to TypeScript numbers.
 Never use floating-point overrides for integer timestamps: Specta maps
 floating-point values to number or null.
+
+From protocol 1.0.1, CategoriesRecord and SentenceRecord carry optional
+sha256 (standard base64) and size (original byte count) fields.
+Absent values are omitted on serialization; old 1.0.0 files remain valid.
