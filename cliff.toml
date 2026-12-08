@@ -1,0 +1,56 @@
+[changelog]
+header = """
+# Changelog\n
+All notable changes to this project will be documented in this file.\n
+"""
+body = """
+{% if version -%}
+## [{{ version | trim_start_matches(pat="bundle-parser-js-") | trim_start_matches(pat="v") }}] - {{ timestamp | date(format="%Y-%m-%d") }}
+{% else -%}
+## [Unreleased]
+{% endif %}
+{% for group, commits in commits | group_by(attribute="group") -%}
+
+### {{ group }}
+
+{% for commit in commits -%}
+- {% if commit.scope %}**{{ commit.scope }}:** {% endif -%}
+  {% if commit.remote.pr_number -%}
+    {{ commit.message | trim_end_matches(pat=" (#" ~ commit.remote.pr_number ~ ")") | upper_first | trim_end }}
+  {%- else -%}
+    {{ commit.message | upper_first | trim_end }}
+  {%- endif -%}
+  {% if commit.remote.username %} by @{{ commit.remote.username }}{% else %} by {{ commit.author.name }}{% endif -%}
+  {% if commit.remote.pr_number %} in [#{{ commit.remote.pr_number }}](https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/pull/{{ commit.remote.pr_number }}){% endif %}
+{% endfor %}
+{% endfor -%}
+{% if version and previous.version and remote.github.owner and remote.github.repo -%}
+**Full Changelog**: https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/compare/{{ previous.version }}...{{ version }}
+{% endif %}
+"""
+trim = true
+footer = ""
+
+[git]
+conventional_commits = true
+filter_unconventional = true
+split_commits = false
+commit_parsers = [
+  { field = "breaking", pattern = "true", group = "<!-- 0 -->💥 Breaking Changes" },
+  { message = "^chore\\(release\\): (prepare|bump|record)", skip = true },
+  { message = "^chore: (prepare generator|bump version)", skip = true },
+  { message = "^feat", group = "<!-- 1 -->✨ Features" },
+  { message = "^fix", group = "<!-- 2 -->🐛 Bug Fixes" },
+  { message = "^docs", group = "<!-- 3 -->📚 Documentation" },
+  { message = "^perf", group = "<!-- 4 -->⚡ Performance Improvements" },
+  { message = "^refactor", group = "<!-- 5 -->🔨 Refactoring" },
+  { message = "^style", group = "<!-- 6 -->💅 Styling" },
+  { message = "^test", group = "<!-- 7 -->✅ Testing" },
+  { message = "^build|^ci|^chore", group = "<!-- 8 -->🧹 Maintenance" },
+  { message = "^revert", group = "<!-- 9 -->↩️ Reverts" },
+]
+filter_commits = false
+protect_breaking_commits = true
+tag_pattern = '^v[0-9].*$'
+topo_order = true
+sort_commits = "newest"

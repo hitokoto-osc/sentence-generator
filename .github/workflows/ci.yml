@@ -5,6 +5,25 @@ on:
 permissions:
   contents: read
 jobs:
+  changelog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: taiki-e/install-action@v2.90.6
+        with:
+          tool: git-cliff@2.14.2
+      - name: Render both release histories without publishing
+        run: |
+          git-cliff --config cliff.toml --offline --use-branch-tags --output "$RUNNER_TEMP/generator.md"
+          git-cliff --config cliff.toml --offline --use-branch-tags --tag-pattern '^bundle-parser-js-v[0-9].*$' --include-path 'packages/bundle-parser/**' --output "$RUNNER_TEMP/parser.md"
+          grep -F '## [2.0.0]' "$RUNNER_TEMP/generator.md"
+          grep -F '## [0.1.0]' "$RUNNER_TEMP/parser.md"
+          if grep -F '## [0.1.0]' "$RUNNER_TEMP/generator.md"; then exit 1; fi
+          if grep -F '## [2.0.0]' "$RUNNER_TEMP/parser.md"; then exit 1; fi
+          python .github/scripts/test-record-changelog.py
+
   test:
     strategy:
       matrix:
