@@ -3,6 +3,9 @@
 Pure TypeScript/ESM streaming parser for Hitokoto sentence bundles. Node.js
 24+ and Bun 1.4.5 are supported; no native binaries, WASM or runtime dependencies.
 
+CommonJS consumers on Node.js 24+ or Bun can load the same ESM implementation
+with `const { openBundle } = require("@hitokoto/bundle-parser")`.
+
 ```ts
 import { openBundle, ParseError } from "@hitokoto/bundle-parser";
 import type { Sentence, VersionData } from "@hitokoto/bundle-parser/types";

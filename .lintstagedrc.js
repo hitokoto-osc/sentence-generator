@@ -3,7 +3,7 @@ export default {
     "cargo +nightly fmt --all",
     "cargo clippy --workspace --all-targets --all-features",
   ],
-  "*.{md,toml,yml,yaml,js,mjs,ts,json}": (files) => {
+  "*.{md,toml,yml,yaml,js,mjs,cjs,ts,json}": (files) => {
     const handwritten = files.filter(
       (file) =>
         !file.replaceAll("\\", "/").includes("/bindings/") &&
