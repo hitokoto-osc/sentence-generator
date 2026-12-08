@@ -23,3 +23,8 @@ The decoder requires the nullable from_who key to be present; null is valid.
 From protocol 1.0.1, CategoriesRecord and SentenceRecord carry optional
 sha256 (standard base64) and size (original byte count) fields.
 Absent values are omitted on serialization; old 1.0.0 files remain valid.
+
+The Node package build copies bindings/typescript/bundle.ts verbatim into
+src/types.ts and dist/types.d.ts, and copies the JSON schemas into dist.
+Do not edit the package's generated types; regenerate via the Rust exporter
+then run pnpm build:parser. CI checks source and emitted declaration bytes.

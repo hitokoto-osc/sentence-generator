@@ -8,7 +8,10 @@
     "lint:rustfmt": "cargo +nightly fmt --all --check",
     "lint:clippy": "cargo clippy --workspace --all-targets --all-features",
     "test:backend": "cargo test --workspace --all-features",
-    "lint:bindings": "tsc --noEmit"
+    "lint:bindings": "tsc --noEmit",
+    "build:parser": "pnpm --filter @hitokoto/bundle-parser build",
+    "test:parser": "pnpm --filter @hitokoto/bundle-parser test",
+    "lint:parser": "pnpm --filter @hitokoto/bundle-parser lint"
   },
   "devDependencies": {
     "@commitlint/cli": "19.8.1",

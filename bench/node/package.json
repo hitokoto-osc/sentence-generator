@@ -1,0 +1,9 @@
+{
+  "name": "bundle-parser-benchmark",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hitokoto/bundle-parser": "workspace:*"
+  }
+}

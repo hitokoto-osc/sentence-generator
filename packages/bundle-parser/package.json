@@ -1,0 +1,42 @@
+{
+  "name": "@hitokoto/bundle-parser",
+  "version": "0.1.0",
+  "description": "Incremental Hitokoto sentence bundle parser for Node.js and Bun",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hitokoto-osc/sentence-generator.git",
+    "directory": "packages/bundle-parser"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./types": {
+      "types": "./dist/types.d.ts",
+      "import": "./dist/types.js"
+    },
+    "./json-schema/*": "./dist/json-schema/*"
+  },
+  "files": [
+    "dist/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node scripts/copy-bindings.mjs && tsc -p tsconfig.json && node scripts/copy-bindings.mjs --dist",
+    "test": "node --test test/*.test.js",
+    "lint": "tsc -p tsconfig.json --noEmit"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1"
+  }
+}

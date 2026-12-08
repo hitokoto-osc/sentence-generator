@@ -62,3 +62,44 @@ M3 peak was 13,655 B, still below its 32 KiB budget. On Linux CI runs the
 stream_dir example with GNU time -v as a non-threshold process RSS observation.
 The escaped conformance vector intentionally contains CRLF and trailing JSON
 whitespace; git diff --check reports them and they must not be normalized.
+
+## P6 Node RSS gate
+
+The original D1 <=50% of B0 and D3-D1 <=2 MiB criteria were revised with
+maintainer approval: at D1's per-file size (largest ~822 KiB), Node's V8
+nursery/JIT and Bun's allocator dominate incremental RSS. On WSL x64
+Node 26.13.1, five fresh processes gave median baseline 52,308 KiB,
+B0 D1 increment 15,456 KiB, J D1 10,452 KiB, J D3 13,688 KiB:
+67.6% and +3,236 KiB, failing the original thresholds.
+
+The approved gate now compares D3 J to D3 B0 (<=25%) and J D3-D1
+(<=4 MiB). GNU time -v, five fresh children per case, median minus the
+same runtime's package-import-only baseline; D1 ratio is reported but
+not gated. No GC flags, forced GC, or retained consumer results.
+D1 and D3 datasets are fetched from the fixed verified tag and expanded
+deterministically during CI setup. Node24, Node26 and Bun all enforce the
+same two assertions in test/memory.py.
+
+WSL x64 exploratory remeasurement (KiB increments):
+
+| Runtime      | B0 D1 |  J D1 |  B0 D3 |  J D3 | J/B0 D3 | J D3-D1 |
+| ------------ | ----: | ----: | -----: | ----: | ------: | ------: |
+| Node 24.22.3 | 13884 | 11220 | 124148 | 13284 |  10.70% |    2064 |
+| Node 26.13.1 | 15988 | 10424 | 121200 | 13152 |  10.85% |    2728 |
+| Bun 1.4.5    | 16204 | 27648 | 184140 | 30532 |  16.58% |    2884 |
+
+All pass the revised criteria locally. CI uploads all samples and median
+calculations as parser-rss-node24, parser-rss-node26 and parser-rss-bun.
+
+GitHub Linux x64 [P6 CI run 47866885720](https://github.com/hitokoto-osc/sentence-generator/actions/runs/47866885720)
+measured these five-process medians (KiB increments):
+
+| Runtime      | B0 D1 |  J D1 |  B0 D3 |  J D3 | J/B0 D1 | J/B0 D3 | J D3-D1 |
+| ------------ | ----: | ----: | -----: | ----: | ------: | ------: | ------: |
+| Node 24.22.3 | 14012 | 11132 | 111868 | 13256 |  79.45% |  11.85% |    2124 |
+| Node 26.13.1 | 16320 | 10436 | 108776 | 13216 |  63.95% |  12.15% |    2780 |
+| Bun 1.4.5    | 16260 | 25120 | 169176 | 26920 | 154.49% |  15.91% |    1800 |
+
+All three meet the revised D3 gates. The D1 ratio is intentionally reported
+without gating; it illustrates the small-data runtime overhead. Artifacts
+contain five individual measurements for each case.

@@ -1,0 +1,6 @@
+generated/
+datasets/
+results/
+compiled/
+entry-*.ts
+__pycache__/

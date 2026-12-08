@@ -3,10 +3,13 @@ export default {
     "cargo +nightly fmt --all",
     "cargo clippy --workspace --all-targets --all-features",
   ],
-  "*.{md,toml,yml,yaml,js,ts,json}": (files) => {
+  "*.{md,toml,yml,yaml,js,mjs,ts,json}": (files) => {
     const handwritten = files.filter(
       (file) =>
         !file.replaceAll("\\", "/").includes("/bindings/") &&
+        !file
+          .replaceAll("\\", "/")
+          .endsWith("/packages/bundle-parser/src/types.ts") &&
         !file.replaceAll("\\", "/").includes("/tests/fixtures/") &&
         !file.replaceAll("\\", "/").includes("/testdata/conformance/") &&
         !file.endsWith(".toml") &&
