@@ -1,10 +1,32 @@
-# @hitokoto/bundle-parser
+<h1 align="center">@hitokoto/bundle-parser</h1>
+
+<p align="center">Low-memory streaming parser for Hitokoto sentence bundles.</p>
+
+<div align="center">
+
+[![npm](https://img.shields.io/npm/v/@hitokoto/bundle-parser)](https://www.npmjs.com/package/@hitokoto/bundle-parser)
+[![CI](https://github.com/hitokoto-osc/sentence-generator/actions/workflows/ci.yml/badge.svg)](https://github.com/hitokoto-osc/sentence-generator/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/hitokoto-osc/sentence-generator/blob/master/LICENSE)
+
+[npm](https://www.npmjs.com/package/@hitokoto/bundle-parser) ·
+[Hitokoto Sentence Generator](https://github.com/hitokoto-osc/sentence-generator/blob/master/README.md)
+
+</div>
+
+---
 
 Pure TypeScript/ESM streaming parser for Hitokoto sentence bundles. Node.js
 24+ and Bun 1.4.5 are supported; no native binaries, WASM or runtime dependencies.
 
-CommonJS consumers on Node.js 24+ or Bun can load the same ESM implementation
-with `const { openBundle } = require("@hitokoto/bundle-parser")`.
+## Installation
+
+```sh
+npm install @hitokoto/bundle-parser
+```
+
+## Usage
+
+### ESM
 
 ```ts
 import { openBundle, ParseError } from "@hitokoto/bundle-parser";
@@ -27,6 +49,28 @@ for await (const rows of bundle.sentences("a", { batch: 64 })) {
   // At most 64 records per yielded batch; a final partial batch is possible.
 }
 ```
+
+### CommonJS
+
+Node.js 24+ and Bun can load the same ESM implementation with `require`:
+
+```js
+const { openBundle } = require("@hitokoto/bundle-parser");
+
+async function main() {
+  const bundle = await openBundle({ dir: "./snapshot" });
+  for await (const sentence of bundle.sentences("d")) {
+    console.log(sentence.hitokoto);
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
+```
+
+## Streaming and integrity
 
 `openBundle` reads only the small index. `categories()` reads the category
 metadata on demand. Each `sentences(key)` opens a new stream; no sentence

@@ -1,9 +1,31 @@
-# Hitokoto Sentence Generator（Rust）
+# Hitokoto Sentence Generator
 
-从 MySQL 或 PostgreSQL 读取一言句子库，生成 bundle 协议 1.0.0 的 JSON 文件，并在数据变化时通过 Git 发布 patch 版本。
-Rust 版可读取 Go 版的配置与数据卷；数据库无变化则不产生提交。
+[English](README.md) | 简体中文
+
+从 MySQL 或 PostgreSQL 读取一言句子库，生成 bundle 协议 1.0.1 的 JSON 文件，并在数据变化时通过 Git 发布 patch 版本。
+可读取 Go 版的配置与数据卷；数据库无变化则不产生提交。
+同一仓库还提供共享协议类型与低内存流式解析器。
+
+## 主要特性
+
+- 生成器兼容 Go 版配置、数据卷及 bundle 格式，数据不变时不产生提交。
+- Bundle 协议 1.0.1 在 version.json 中增加文件的 SHA-256（标准 Base64）与原始 JSON 字节数（size）；继续兼容 1.0.0。
+- Rust 与 TypeScript 流式解析器支持本地目录与远端 URL，按需加载分类、逐条解码句子，无需将整个 bundle 载入内存。
+- 共享 Rust 协议类型，生成 TypeScript 类型及 JSON Schema。
+- 提供独立二进制与多架构 Docker 镜像。
+
+## Workspace
+
+| 组件                                                        | 用途                                                                                           |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| [hitokoto-sentence-generator](crates/generator)             | 生成器 CLI、数据库读取、bundle 生成及 Git 发布。                                               |
+| [hitokoto-bundle-schema](crates/bundle-schema)              | 共享协议类型及生成的 [bindings](bindings)。                                                    |
+| [hitokoto-bundle-parser](crates/bundle-parser)              | Rust 流式解析器，暂不发布到 crates.io。                                                        |
+| [@hitokoto/bundle-parser](packages/bundle-parser/README.md) | TypeScript 流式解析器，已发布到 [npm](https://www.npmjs.com/package/@hitokoto/bundle-parser)。 |
 
 ## 构建和配置
+
+可从 [GitHub Releases](https://github.com/hitokoto-osc/sentence-generator/releases/latest) 下载二进制，或从源码构建。
 
 需要 Rust 1.100.0、Git >= 2.31；SSH 认证需要系统 OpenSSH。
 
@@ -44,6 +66,14 @@ SIGINT/SIGTERM 等当前一轮结束后退出；连续失败达到阈值退出�
 
 ## Docker
 
+可直接使用 [Docker Hub](https://hub.docker.com/r/hitokoto/generator) 的镜像：
+
+```sh
+docker run --rm --name generator -v "$(pwd)/data:/app/data" hitokoto/generator:latest
+```
+
+也可以本地构建：
+
 ```sh
 docker build -t hitokoto-generator-local .
 # ./data 中可放 Go 版的 config.toml、init.lock、sentences/；或通过环境变量配置。
@@ -53,7 +83,38 @@ docker run --rm --name generator -v "$(pwd)/data:/app/data" hitokoto-generator-l
 镜像入口为 `./generator start`，工作目录 /app，挂载 /app/data，时区 Asia/Shanghai。
 运行镜像内含 Git、OpenSSH、CA 证书和 tzdata。发布流水线构建 Linux musl（x86_64/aarch64）、Windows、macOS 产物以及多架构镜像 hitokoto/generator。
 
+## 使用 Bundle 解析器
+
+两个解析器均支持稳定版协议 1.0.x。按需读取分类元数据，逐条流式解析句子，并在完整读到文件末尾后校验可用的摘要和大小。流结束前已返回的记录应视为暂定，事务式消费者应在 EOF 校验成功后提交。
+
+Rust crate 默认启用 `fs` feature，提供异步本地文件读取；启用 `http` feature 支持异步 HTTP(S)。禁用默认 feature 后仍可使用 sans-I/O 解码核心及同步迭代器。
+
+```sh
+cargo run --locked -p hitokoto-bundle-parser --example stream_dir -- ./snapshot d
+```
+
+另见 [HTTP 示例](crates/bundle-parser/examples/stream_url.rs)。
+
+npm 包为纯 TypeScript，无运行时依赖，支持 Node.js 24+ 和 Bun 1.4.5，也支持 CommonJS：
+
+```sh
+npm install @hitokoto/bundle-parser
+```
+
+```ts
+import { openBundle } from "@hitokoto/bundle-parser";
+
+const bundle = await openBundle({ dir: "./snapshot" });
+for await (const sentence of bundle.sentences("d")) {
+  console.log(sentence.hitokoto);
+}
+```
+
+远端 URL、固定版本文件路径、CommonJS 及批量迭代示例见 [npm 包 README](packages/bundle-parser/README.md)。
+
 ## Go 兼容与有意修正
+
+协议 1.0.1 随下一次自然内容发布生成，version.json 中每个文件索引记录包含 `sha256` 与 `size`，校验对象为 HTTP 内容编码前的原始 JSON 字节。旧 1.0.0 bundle 仍可读取。仅新增完整性元数据并不触发发布；分类和句子文件的 JSON 字节保持原有格式。
 
 - 文件名、协议字段顺序、2 空格缩进、HTML/Unicode 转义、RFC3339Nano 时间与末尾无换行均兼容 Go。
 - 分类时间变化本身不触发发布；句子按完整字段的无序多重集合比较，length 为 Unicode 码点数。
@@ -74,6 +135,9 @@ cargo +nightly fmt --all --check
 cargo clippy --workspace --all-targets --all-features
 cargo test --workspace --all-features
 pnpm lint:bindings
+pnpm build:parser
+pnpm lint:parser
+pnpm test:parser
 ```
 
 [开发指南](docs/development/README.md)；协议类型在 crates/bundle-schema，生成的 TypeScript/JSON Schema 在 bindings/，不可手改。
