@@ -92,6 +92,10 @@ jobs:
         run: pnpm test:parser
       - if: matrix.runtime == 'bun'
         run: bun test packages/bundle-parser/test
+      - if: matrix.runtime != 'bun'
+        run: python packages/bundle-parser/test/compiled-smoke.py --runtime node
+      - if: matrix.runtime == 'bun'
+        run: python packages/bundle-parser/test/compiled-smoke.py --runtime bun
       - run: node bench/node/fetch-dataset.ts
       - if: matrix.runtime != 'bun'
         run: test "$(node packages/bundle-parser/test/differential.mjs bench/node/datasets/D1)" = 312a0659863926323b447a1af71dfafb8dd098f5bcf61fb8757c4c2f5527c449

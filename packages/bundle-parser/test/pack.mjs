@@ -97,6 +97,16 @@ if(typeof openBundle!=="function" || typeof ParseError!=="function" || !schema.$
     stdio: "inherit",
   });
   writeFileSync(
+    join(temp, "consumer.cjs"),
+    `const {openBundle, ParseError}=require("@hitokoto/bundle-parser");
+const types=require("@hitokoto/bundle-parser/types");
+if(typeof openBundle!=="function" || typeof ParseError!=="function" || typeof types!=="object") throw Error("invalid CommonJS exports");`,
+  );
+  execFileSync(process.execPath, [join(temp, "consumer.cjs")], {
+    cwd: temp,
+    stdio: "inherit",
+  });
+  writeFileSync(
     join(temp, "consumer.ts"),
     `import {openBundle} from "@hitokoto/bundle-parser";
 import type {Sentence,VersionData} from "@hitokoto/bundle-parser/types";
