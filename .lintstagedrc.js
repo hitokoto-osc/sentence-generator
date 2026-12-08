@@ -8,6 +8,7 @@ export default {
       (file) =>
         !file.replaceAll("\\", "/").includes("/bindings/") &&
         !file.replaceAll("\\", "/").includes("/tests/fixtures/") &&
+        !file.replaceAll("\\", "/").includes("/testdata/conformance/") &&
         !file.endsWith(".toml") &&
         !file.endsWith("pnpm-lock.yaml"),
     );

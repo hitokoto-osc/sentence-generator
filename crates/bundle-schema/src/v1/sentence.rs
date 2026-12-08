@@ -14,6 +14,8 @@ pub struct Sentence {
     /// Source work.
     pub from: String,
     /// Source author, or null.
+    #[serde(deserialize_with = "serde::Deserialize::deserialize")]
+    #[cfg_attr(feature = "specta", specta(type = Option<String>))]
     pub from_who: Option<String>,
     /// Submitter.
     pub creator: String,

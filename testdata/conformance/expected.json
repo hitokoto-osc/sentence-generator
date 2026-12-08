@@ -1,0 +1,63 @@
+[
+  {
+    "name": "empty",
+    "count": 0
+  },
+  {
+    "name": "escaped",
+    "count": 2,
+    "first_uuid": "uuid-1",
+    "last_uuid": "uuid-2"
+  },
+  {
+    "name": "unknown-field",
+    "count": 1,
+    "first_uuid": "uuid-1",
+    "last_uuid": "uuid-1"
+  },
+  {
+    "name": "trailing-comma",
+    "error": "TrailingComma"
+  },
+  {
+    "name": "missing-comma",
+    "error": "ExpectedCommaOrEnd"
+  },
+  {
+    "name": "not-array",
+    "error": "ExpectedArray"
+  },
+  {
+    "name": "not-object",
+    "error": "ExpectedObject"
+  },
+  {
+    "name": "truncated",
+    "error": "UnexpectedEof"
+  },
+  {
+    "name": "trailing-data",
+    "error": "TrailingData"
+  },
+  {
+    "name": "bom",
+    "error": "ByteOrderMark"
+  },
+  {
+    "name": "isolated-surrogate",
+    "error": "Element"
+  },
+  {
+    "name": "missing-nullable",
+    "error": "Element"
+  },
+  {
+    "name": "type-mismatch",
+    "error": "TypeMismatch"
+  },
+  {
+    "name": "element-limit",
+    "error": "ElementTooLarge",
+    "limit": 64
+  }
+]
