@@ -6,6 +6,7 @@ user = "root"
 password = ""
 database = "hitokoto"
 charset = "utf8mb4"
+ssl_mode = "preferred" # disabled, preferred, required, verify_ca, or verify_identity
 category_table_name = "hitokoto_categories"
 sentences_table_name = "hitokoto_sentence"
 record_profile = "legacy"

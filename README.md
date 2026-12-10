@@ -83,6 +83,7 @@ See [config.example.toml](data/config.example.toml) and [.env.example](data/.env
 - Process environment variables override the file and may be used without one. Use the `SENTENCE_GENERATOR_` prefix (for example, `SENTENCE_GENERATOR_DATABASE_HOST`). The .env.example is for deployment tools or shells; .env files are not automatically loaded.
 - Keys are case-insensitive; `database.port` accepts integers or strings.
 - Set `database.driver` to `mysql` or `postgres`; `record_profile = "legacy"` matches the existing tables.
+- `database.ssl_mode` defaults to `preferred` (`disabled`, `preferred`, `required`, `verify_ca`, or `verify_identity`). Set it to `disabled` when connecting to legacy database servers that only support TLS 1.0/1.1.
 - `core.interval` defaults to 1800 seconds, and `core.max_failures` to 5.
 - For `git.driver = "ssh"`, prefer the system SSH agent. Alternatively, configure an OpenSSH private key and passphrase. The key is written only to a per-round temporary file and removed after the child process exits. On Windows, OpenSSH's file ACL behavior depends on the host; use the agent if it rejects the file.
 - For `git.driver = "http"`, credentials are passed to the Git child process through its environment as a Basic authentication header. Use HTTPS and never put credentials in the remote URL.

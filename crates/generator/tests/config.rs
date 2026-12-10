@@ -1,4 +1,4 @@
-use hitokoto_sentence_generator::config::{ConfigError, DbDriver, GitDriver, loader};
+use hitokoto_sentence_generator::config::{ConfigError, DbDriver, DbSslMode, GitDriver, loader};
 use secrecy::ExposeSecret as _;
 use std::{fs, path::Path};
 
@@ -42,6 +42,7 @@ fn nested_case_insensitive_and_string_port() {
     assert_eq!(c.git.driver, GitDriver::Ssh);
     assert_eq!(c.git.name, "Hitokoto Bot");
     assert_eq!(c.core.max_failures, 5);
+    assert_eq!(c.database.ssl_mode, DbSslMode::Preferred);
     assert_eq!(c.database.record_profile, "legacy");
 }
 
@@ -70,6 +71,7 @@ fn only_env() {
     .unwrap();
     assert_eq!(c.core.interval, 1800);
     assert_eq!(c.database.driver, DbDriver::Postgres);
+    assert_eq!(c.database.ssl_mode, DbSslMode::Preferred);
     assert_eq!(c.git.http.password.expose_secret(), "synthetic");
 }
 
@@ -147,5 +149,42 @@ fn missing_and_invalid_required_fields() {
         Err(ConfigError::NonPositive {
             field: "core.max_failures"
         })
+    ));
+}
+
+#[test]
+fn ssl_mode_from_toml_and_env() {
+    for (raw_value, expected) in [
+        ("disabled", DbSslMode::Disabled),
+        ("preferred", DbSslMode::Preferred),
+        ("required", DbSslMode::Required),
+        ("verify_ca", DbSslMode::VerifyCa),
+        ("verify_identity", DbSslMode::VerifyIdentity),
+    ] {
+        let toml = CONFIG.replace(
+            "Database=\"hitokoto\"",
+            &format!("Database=\"hitokoto\"\nSSL_Mode=\"{raw_value}\""),
+        );
+        let c = loader::from_sources(&toml, []).unwrap();
+        assert_eq!(c.database.ssl_mode, expected);
+    }
+
+    let c = loader::from_sources(CONFIG, env(&[("DATABASE_SSL_MODE", "disabled")])).unwrap();
+    assert_eq!(c.database.ssl_mode, DbSslMode::Disabled);
+}
+
+#[test]
+fn invalid_ssl_mode_returns_config_error() {
+    let bad_toml = CONFIG.replace(
+        "Database=\"hitokoto\"",
+        "Database=\"hitokoto\"\nssl_mode=\"invalid\"",
+    );
+    assert!(matches!(
+        loader::from_sources(&bad_toml, []),
+        Err(ConfigError::Field { .. })
+    ));
+    assert!(matches!(
+        loader::from_sources(CONFIG, env(&[("DATABASE_SSL_MODE", "invalid")])),
+        Err(ConfigError::Field { .. })
     ));
 }

@@ -2,7 +2,7 @@
 mod fixtures;
 use fixtures::seed;
 use hitokoto_sentence_generator::{
-    config::{Database as DbConfig, DbDriver},
+    config::{Database as DbConfig, DbDriver, DbSslMode},
     store::{
         LegacyTransformer, RecordTransformer, SeaOrmSource, SentenceSource, StoreError,
         TransformError,
@@ -68,6 +68,7 @@ async fn external(driver: DbDriver, var: &str) {
         password: url.password().unwrap_or_default().into(),
         database: url.path().trim_start_matches('/').into(),
         charset: "utf8mb4".into(),
+        ssl_mode: DbSslMode::default(),
         category_table_name: "test_categories".into(),
         sentences_table_name: "test_sentences".into(),
         record_profile: "legacy".into(),

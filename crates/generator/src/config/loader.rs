@@ -17,6 +17,7 @@ const KEYS: &[&str] = &[
     "database.password",
     "database.database",
     "database.charset",
+    "database.ssl_mode",
     "database.category_table_name",
     "database.sentences_table_name",
     "database.record_profile",
