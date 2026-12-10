@@ -44,6 +44,7 @@ cp data/config.example.toml config.toml
 .env.example 是供部署工具或 shell 加载的示例，不会自动读取 .env 文件。
 
 - `database.driver = "mysql"` 或 `"postgres"`；`record_profile = "legacy"` 对应现有数据表。
+- `database.ssl_mode` 默认为 `preferred`（可选值：`disabled`、`preferred`、`required`、`verify_ca`、`verify_identity`）。连接仅支持 TLS 1.0/1.1 的旧版数据库时可设为 `disabled`。
 - `core.interval` 默认 1800 秒，`core.max_failures` 默认 5 次。
 - `git.driver = "ssh"`：推荐系统 SSH agent；也可配置 OpenSSH 私钥及口令。私钥只写入本轮临时文件，子进程退出后删除。Windows OpenSSH 的文件 ACL 由系统管理，推荐 agent。
 - `git.driver = "http"`：用户名和密码只通过 Git 子进程环境注入 Basic header。不得将凭据放在远程 URL 中；建议 HTTPS。

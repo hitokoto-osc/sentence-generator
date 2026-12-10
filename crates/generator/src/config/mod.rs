@@ -52,6 +52,8 @@ pub struct Database {
     pub database: String,
     #[serde(default = "charset")]
     pub charset: String,
+    #[serde(default)]
+    pub ssl_mode: DbSslMode,
     pub category_table_name: String,
     pub sentences_table_name: String,
     #[serde(default = "record_profile")]
@@ -69,6 +71,17 @@ fn record_profile() -> String {
 pub enum DbDriver {
     Mysql,
     Postgres,
+}
+
+#[derive(Debug, Clone, Copy, Default, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum DbSslMode {
+    Disabled,
+    #[default]
+    Preferred,
+    Required,
+    VerifyCa,
+    VerifyIdentity,
 }
 
 #[derive(Debug, Clone, Deserialize)]
