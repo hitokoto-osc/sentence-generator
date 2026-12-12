@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.2.0] - 2026-12-12
+
+### <!-- 1 -->✨ Features
+
+- **generator:** Use native TLS for legacy MySQL connections by @greenhat616 in [#159](https://github.com/hitokoto-osc/sentence-generator/pull/159)
+- **generator:** Add database.ssl_mode configuration option by @freejishu in [#158](https://github.com/hitokoto-osc/sentence-generator/pull/158)
+
+**Full Changelog**: https://github.com/hitokoto-osc/sentence-generator/compare/v2.1.0...v2.2.0
+
 ## [2.1.0] - 2026-12-08
 
 ### <!-- 1 -->✨ Features
