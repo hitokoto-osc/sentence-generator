@@ -31,7 +31,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y musl-tools
+          sudo apt-get install -y musl-tools make perl
 
       - run: rustup target add ${{ matrix.target }}
 
@@ -78,6 +78,9 @@ jobs:
           for dir in artifacts/generator-*; do
             name="$(basename "$dir")"
             cp README.md LICENSE data/config.example.toml "$dir/"
+            if [[ "$name" == *-linux-musl ]]; then
+              cp data/openssl-legacy.cnf "$dir/"
+            fi
             if [ -f "$dir/generator.exe" ]; then
               (cd "$dir" && zip -r "../../release/$name.zip" .)
             else

@@ -16,7 +16,9 @@ async-trait = "0.1"
 base64 = "0.22"
 sha2 = "0.11"
 clap = { version = "4", features = ["derive"] }
-sea-orm = { workspace = true, features = ["macros", "sqlx-mysql", "sqlx-postgres", "runtime-tokio-rustls", "with-time"] }
+# SQLx 0.9 uses the connector's default minimum, raised to TLS 1.2 in 0.2.15.
+native-tls = "=0.2.14"
+sea-orm = { workspace = true, features = ["macros", "sqlx-mysql", "sqlx-postgres", "runtime-tokio-native-tls", "with-time"] }
 secrecy = { version = "0.10", features = ["serde"] }
 semver = "1"
 serde.workspace = true
@@ -31,6 +33,9 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"] }
 url = "2"
 vfs = "0.13"
+
+[target.'cfg(target_env = "musl")'.dependencies]
+native-tls = { version = "=0.2.14", features = ["vendored"] }
 
 [build-dependencies]
 time = { version = "0.3", features = ["formatting"] }

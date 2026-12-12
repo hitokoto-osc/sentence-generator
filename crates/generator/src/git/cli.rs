@@ -33,7 +33,9 @@ impl GitCli {
 
     fn command(workdir: Option<&Path>, sig: Option<&GitSignature>) -> Command {
         let mut cmd = Command::new("git");
-        cmd.env("GIT_TERMINAL_PROMPT", "0")
+        // The database may opt into legacy TLS. Keep Git on its own TLS policy.
+        cmd.env_remove("OPENSSL_CONF")
+            .env("GIT_TERMINAL_PROMPT", "0")
             .env("LC_ALL", "C")
             .arg("-c")
             .arg("core.autocrlf=false")
@@ -271,5 +273,21 @@ impl GitCli {
             .await?;
         self.push(workdir, branch, &tag, auth).await?;
         Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::GitCli;
+
+    #[test]
+    fn git_does_not_inherit_database_openssl_config() {
+        let command = GitCli::command(None, None);
+        assert!(
+            command
+                .as_std()
+                .get_envs()
+                .any(|(key, value)| key == "OPENSSL_CONF" && value.is_none())
+        );
     }
 }

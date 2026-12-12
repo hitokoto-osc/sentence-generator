@@ -46,6 +46,9 @@ low-memory parsers for applications consuming Hitokoto bundles.
 Download a binary from [GitHub Releases](https://github.com/hitokoto-osc/sentence-generator/releases/latest)
 or build it from source. A source build requires Rust 1.100.0; running the
 generator requires Git >= 2.31 and system OpenSSH for SSH authentication.
+GNU/Linux builds use system OpenSSL (`pkg-config` and `libssl-dev` on Ubuntu).
+Linux musl and Docker builds compile OpenSSL statically with a C compiler,
+Make and Perl. Windows uses Schannel and macOS uses Security.framework.
 
 ```sh
 cargo build --locked --release -p hitokoto-sentence-generator --bin generator
@@ -83,10 +86,30 @@ See [config.example.toml](data/config.example.toml) and [.env.example](data/.env
 - Process environment variables override the file and may be used without one. Use the `SENTENCE_GENERATOR_` prefix (for example, `SENTENCE_GENERATOR_DATABASE_HOST`). The .env.example is for deployment tools or shells; .env files are not automatically loaded.
 - Keys are case-insensitive; `database.port` accepts integers or strings.
 - Set `database.driver` to `mysql` or `postgres`; `record_profile = "legacy"` matches the existing tables.
-- `database.ssl_mode` defaults to `preferred` (`disabled`, `preferred`, `required`, `verify_ca`, or `verify_identity`). Set it to `disabled` when connecting to legacy database servers that only support TLS 1.0/1.1.
+- `database.ssl_mode` defaults to `preferred` (`disabled`, `preferred`, `required`, `verify_ca`, or `verify_identity`). With `preferred`, a server without TLS may accept an unencrypted connection.
 - `core.interval` defaults to 1800 seconds, and `core.max_failures` to 5.
 - For `git.driver = "ssh"`, prefer the system SSH agent. Alternatively, configure an OpenSSH private key and passphrase. The key is written only to a per-round temporary file and removed after the child process exits. On Windows, OpenSSH's file ACL behavior depends on the host; use the agent if it rejects the file.
 - For `git.driver = "http"`, credentials are passed to the Git child process through its environment as a Basic authentication header. Use HTTPS and never put credentials in the remote URL.
+
+### Legacy MySQL 5.6 on Linux
+
+If the server only supports TLS 1.0 or 1.1, set `database.ssl_mode = "required"`
+to require encryption, or use `verify_identity` to also verify the certificate
+and hostname. Enable the [legacy OpenSSL configuration](data/openssl-legacy.cnf)
+only for this generator process. Linux release archives include the file next
+to the binary. The Docker image keeps it outside the data volume.
+
+```sh
+OPENSSL_CONF="$PWD/openssl-legacy.cnf" ./generator --config config.toml start
+docker run --rm -v "$PWD/data:/app/data" -e OPENSSL_CONF=/app/openssl-legacy.cnf hitokoto/generator:latest
+```
+
+The generator uses native-tls for database connections. By default it leaves
+OpenSSL's security level unchanged. The template sets `MinProtocol=TLSv1` and
+`SECLEVEL=0`, weakening key and signature checks across the process. Never
+install it system-wide. Remove the override after upgrading the server.
+Git subprocesses always drop `OPENSSL_CONF`. Windows and macOS follow system
+TLS policy and ignore this OpenSSL template.
 
 ### Commands
 

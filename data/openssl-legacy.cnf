@@ -1,0 +1,13 @@
+# Opt in only for a generator process connecting to a legacy MySQL server.
+# Security level 0 also relaxes key and signature checks. Never install globally.
+openssl_conf = init
+
+[init]
+ssl_conf = tls
+
+[tls]
+system_default = legacy
+
+[legacy]
+MinProtocol = TLSv1
+CipherString = DEFAULT:@SECLEVEL=0

@@ -28,6 +28,9 @@
 可从 [GitHub Releases](https://github.com/hitokoto-osc/sentence-generator/releases/latest) 下载二进制，或从源码构建。
 
 需要 Rust 1.100.0、Git >= 2.31；SSH 认证需要系统 OpenSSH。
+GNU/Linux 构建使用系统 OpenSSL（Ubuntu 需安装 `pkg-config` 和 `libssl-dev`）。
+Linux musl 和 Docker 构建使用 C 编译器、Make 和 Perl 静态编译 OpenSSL。
+Windows 使用 Schannel，macOS 使用 Security.framework。
 
 ```sh
 cargo build --locked --release -p hitokoto-sentence-generator --bin generator
@@ -44,10 +47,27 @@ cp data/config.example.toml config.toml
 .env.example 是供部署工具或 shell 加载的示例，不会自动读取 .env 文件。
 
 - `database.driver = "mysql"` 或 `"postgres"`；`record_profile = "legacy"` 对应现有数据表。
-- `database.ssl_mode` 默认为 `preferred`（可选值：`disabled`、`preferred`、`required`、`verify_ca`、`verify_identity`）。连接仅支持 TLS 1.0/1.1 的旧版数据库时可设为 `disabled`。
+- `database.ssl_mode` 默认为 `preferred`（可选值：`disabled`、`preferred`、`required`、`verify_ca`、`verify_identity`）。服务器不支持 TLS 时，`preferred` 允许明文连接。
 - `core.interval` 默认 1800 秒，`core.max_failures` 默认 5 次。
 - `git.driver = "ssh"`：推荐系统 SSH agent；也可配置 OpenSSH 私钥及口令。私钥只写入本轮临时文件，子进程退出后删除。Windows OpenSSH 的文件 ACL 由系统管理，推荐 agent。
 - `git.driver = "http"`：用户名和密码只通过 Git 子进程环境注入 Basic header。不得将凭据放在远程 URL 中；建议 HTTPS。
+
+## Linux 下连接旧版 MySQL 5.6
+
+若服务器仅支持 TLS 1.0 或 1.1，请设置 `database.ssl_mode = "required"` 强制加密，
+或使用 `verify_identity` 同时校验证书和主机名。仅为此生成器进程启用
+[OpenSSL 兼容配置](data/openssl-legacy.cnf)。Linux 发布包将配置放在二进制文件旁，
+Docker 镜像将配置放在数据卷外。
+
+```sh
+OPENSSL_CONF="$PWD/openssl-legacy.cnf" ./generator --config config.toml start
+docker run --rm -v "$PWD/data:/app/data" -e OPENSSL_CONF=/app/openssl-legacy.cnf hitokoto/generator:latest
+```
+
+生成器使用 native-tls 连接数据库，默认保留 OpenSSL 安全级别。模板设置
+`MinProtocol=TLSv1` 和 `SECLEVEL=0`，会放宽整个进程的密钥和签名检查。
+请勿在系统范围启用，升级服务器后应移除该环境变量。生成器启动 Git 子进程时
+始终移除 `OPENSSL_CONF`。Windows 和 macOS 遵从系统 TLS 策略，不使用该模板。
 
 ## 命令
 
