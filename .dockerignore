@@ -6,5 +6,6 @@ target
 node_modules
 data/*
 !data/config.example.toml
+!data/openssl-legacy.cnf
 .env
 config.toml

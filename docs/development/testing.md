@@ -31,6 +31,15 @@ directory, cloning a local bare Git repository, connecting to the disposable
 database, and generating and comparing bundle bytes with no commit, tag, or
 push. MySQL also exercises an identifier at the unsigned 32-bit limit.
 
+On Linux, after the normal database tests, CI runs
+`bash .github/scripts/test-mysql-tls.sh` with `MYSQL_CONTAINER` set to the
+disposable MySQL 5.6 container ID and `HITOKOTO_TEST_MYSQL` set as above.
+The script installs a temporary self-signed certificate and restarts that
+container. MySQL 5.6.51 can negotiate TLS 1.2, so each test process uses a
+copy of `data/openssl-legacy.cnf` restricted to TLS 1.0 or 1.1. The test
+requires encryption and checks the server's session `Ssl_version`. Keep the
+protocol restrictions out of the deployment template so newer TLS can win.
+
 ## Streaming parser conformance and heap checks
 
 The byte fixtures in testdata/conformance are shared with Node engines.
