@@ -16,6 +16,7 @@ jobs:
     outputs:
       schema: ${{ steps.versions.outputs.schema }}
       parser: ${{ steps.versions.outputs.parser }}
+      publish: ${{ steps.index.outputs.publish }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -47,50 +48,59 @@ jobs:
       - run: cargo test --locked --no-default-features -p hitokoto-bundle-parser
       # Cargo stages the unpublished schema in a temporary registry for the parser.
       - run: cargo package --locked --registry crates-io -p hitokoto-bundle-schema -p hitokoto-bundle-parser
+      - name: Check whether either crate needs publishing before requesting OIDC
+        id: index
+        shell: bash
+        env:
+          SCHEMA_VERSION: ${{ steps.versions.outputs.schema }}
+          PARSER_VERSION: ${{ steps.versions.outputs.parser }}
+        run: |
+          set -euo pipefail
+          schema=$(bash .github/scripts/bundle-crate-index.sh hitokoto-bundle-schema "$SCHEMA_VERSION")
+          parser=$(bash .github/scripts/bundle-crate-index.sh hitokoto-bundle-parser "$PARSER_VERSION")
+          if [[ $schema == missing || $parser == missing ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Both crate versions are already published"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
 
   publish:
     needs: prepare
+    if: needs.prepare.outputs.publish == 'true'
     runs-on: ubuntu-latest
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - name: Authenticate with crates.io via GitHub OIDC
+        id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
       - name: Publish schema before parser and confirm both in the crates.io index
         shell: bash
         env:
           SCHEMA_VERSION: ${{ needs.prepare.outputs.schema }}
           PARSER_VERSION: ${{ needs.prepare.outputs.parser }}
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
         run: |
           set -euo pipefail
-          index_state() {
-            local code file="$RUNNER_TEMP/$1.index"
-            code=$(curl -sS --retry 3 --max-time 30 -o "$file" -w '%{http_code}' \
-              "https://index.crates.io/hi/to/$1") || return 1
-            case "$code" in
-              404) echo missing ;;
-              200)
-                jq -ers --arg name "$1" --arg version "$2" '
-                  if length == 0 or any(.name != $name or (.vers | type) != "string") then
-                    error("Invalid crate index")
-                  elif any(.vers == $version and .yanked == false) then "published"
-                  elif any(.vers == $version) then error("Version unavailable or yanked")
-                  else "missing" end' "$file" ;;
-              *) echo "::error::Index lookup failed for $1 (HTTP $code)" >&2; return 1 ;;
-            esac
-          }
+          : "${CARGO_REGISTRY_TOKEN:?Missing crates.io trusted publishing token}"
           publish() {
             local state
-            state=$(index_state "$1" "$2")
+            # Recheck after any environment approval delay.
+            state=$(bash .github/scripts/bundle-crate-index.sh "$1" "$2")
             if [[ $state == published ]]; then
               echo "$1 $2 is already published"
               return
             fi
-            : "${CARGO_REGISTRY_TOKEN:?Configure the repository secret CARGO_REGISTRY_TOKEN}"
             cargo publish --locked --registry crates-io -p "$1"
             for attempt in {1..30}; do
-              state=$(index_state "$1" "$2")
+              state=$(bash .github/scripts/bundle-crate-index.sh "$1" "$2")
               if [[ $state == published ]]; then
                 echo "$1 $2 is visible in the index"
                 return
