@@ -43,6 +43,12 @@ for (const file of [
   "LICENSE",
   "dist/index.js",
   "dist/index.d.ts",
+  "dist/browser.js",
+  "dist/browser.d.ts",
+  "dist/core.js",
+  "dist/core.d.ts",
+  "dist/sha256.js",
+  "dist/sha256.d.ts",
   "dist/types.js",
   "dist/types.d.ts",
   "dist/engine.js",
@@ -88,9 +94,10 @@ try {
   writeFileSync(
     join(temp, "consumer.mjs"),
     `import {openBundle, ParseError} from "@hitokoto/bundle-parser";
+import {openBundle as openBrowserBundle, JsDecoder} from "@hitokoto/bundle-parser/browser";
 import "@hitokoto/bundle-parser/types";
 import schema from "@hitokoto/bundle-parser/json-schema/sentence.schema.json" with {type:"json"};
-if(typeof openBundle!=="function" || typeof ParseError!=="function" || !schema.$schema) throw Error("invalid package exports");`,
+if(typeof openBundle!=="function" || typeof openBrowserBundle!=="function" || typeof JsDecoder!=="function" || typeof ParseError!=="function" || !schema.$schema) throw Error("invalid package exports");`,
   );
   execFileSync(process.execPath, [join(temp, "consumer.mjs")], {
     cwd: temp,
@@ -99,8 +106,9 @@ if(typeof openBundle!=="function" || typeof ParseError!=="function" || !schema.$
   writeFileSync(
     join(temp, "consumer.cjs"),
     `const {openBundle, ParseError}=require("@hitokoto/bundle-parser");
+const browser=require("@hitokoto/bundle-parser/browser");
 const types=require("@hitokoto/bundle-parser/types");
-if(typeof openBundle!=="function" || typeof ParseError!=="function" || typeof types!=="object") throw Error("invalid CommonJS exports");`,
+if(typeof openBundle!=="function" || typeof browser.openBundle!=="function" || typeof ParseError!=="function" || typeof types!=="object") throw Error("invalid CommonJS exports");`,
   );
   execFileSync(process.execPath, [join(temp, "consumer.cjs")], {
     cwd: temp,
@@ -109,10 +117,12 @@ if(typeof openBundle!=="function" || typeof ParseError!=="function" || typeof ty
   writeFileSync(
     join(temp, "consumer.ts"),
     `import {openBundle} from "@hitokoto/bundle-parser";
+import {openBundle as openBrowserBundle, type CustomSource} from "@hitokoto/bundle-parser/browser";
 import type {Sentence,VersionData} from "@hitokoto/bundle-parser/types";
-async function check(){ const bundle=await openBundle({dir:"."}); const v:VersionData=bundle.version;
+async function check(custom: CustomSource){ const bundle=await openBundle({dir:"."}); const v:VersionData=bundle.version;
 for await(const row of bundle.sentences("a")) { const s:Sentence=row; }
-for await(const batch of bundle.sentences("a",{batch:10})) { const rows:Sentence[]=batch; } }`,
+for await(const batch of bundle.sentences("a",{batch:10})) { const rows:Sentence[]=batch; }
+const b2=await openBrowserBundle({source:custom}); const v2:VersionData=b2.version; void v; void v2; }`,
   );
   execFileSync(
     process.execPath,
