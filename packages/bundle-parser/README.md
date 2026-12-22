@@ -16,7 +16,9 @@
 ---
 
 Pure TypeScript/ESM streaming parser for Hitokoto sentence bundles. Node.js
-24+ and Bun 1.4.5 are supported; no native binaries, WASM or runtime dependencies.
+24+, Bun 1.4.5, and modern browsers (via `"browser"` conditional export or
+`@hitokoto/bundle-parser/browser`) are supported; no native binaries, WASM,
+or runtime dependencies.
 
 ## Installation
 
@@ -48,6 +50,37 @@ for await (const row of bundle.sentences("a")) {
 for await (const rows of bundle.sentences("a", { batch: 64 })) {
   // At most 64 records per yielded batch; a final partial batch is possible.
 }
+```
+
+### Browser & Custom Sources
+
+Bundlers and ESM CDNs (such as Vite, Astro, `esm.run`, and `esm.sh`) resolve
+`@hitokoto/bundle-parser` to the zero-Node browser entry automatically via the
+`"browser"` export condition. You can also import
+`@hitokoto/bundle-parser/browser` explicitly in browsers, Web Workers, or edge
+runtimes:
+
+```ts
+import { openBundle } from "@hitokoto/bundle-parser/browser";
+
+// Remote HTTP(S) bundle (requires CORS on the target host)
+const remote = await openBundle({
+  index: "https://sentences-bundle.hitokoto.cn/version.json",
+  files:
+    "https://cdn.jsdelivr.net/gh/hitokoto-osc/sentences-bundle@v{bundle_version}/",
+});
+
+// Or supply a custom streaming byte source (e.g. local File / ReadableStream)
+const local = await openBundle({
+  source: {
+    open(location) {
+      const path = location.kind === "index" ? "version.json" : location.path;
+      const file = selectedFiles.get(path);
+      if (!file) throw new Error(`Missing ${path}`);
+      return file.stream();
+    },
+  },
+});
 ```
 
 ### CommonJS
