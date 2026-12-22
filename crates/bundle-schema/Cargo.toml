@@ -1,6 +1,13 @@
 [package]
 name = "hitokoto-bundle-schema"
 version = "1.0.0"
+description = "Serde types and JSON serialization for Hitokoto v1 sentence bundles"
+repository = "https://github.com/hitokoto-osc/sentence-generator"
+homepage = "https://github.com/hitokoto-osc/sentence-generator/tree/master/crates/bundle-schema"
+readme = "README.md"
+keywords = ["hitokoto", "bundle", "schema", "serde", "json"]
+categories = ["data-structures", "encoding"]
+include = ["/src/**", "/README.md"]
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
