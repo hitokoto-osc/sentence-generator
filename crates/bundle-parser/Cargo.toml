@@ -1,10 +1,16 @@
 [package]
 name = "hitokoto-bundle-parser"
 version = "0.1.0"
+description = "Streaming parser for Hitokoto sentence bundles from readers, directories and HTTP"
+repository = "https://github.com/hitokoto-osc/sentence-generator"
+homepage = "https://github.com/hitokoto-osc/sentence-generator/tree/master/crates/bundle-parser"
+readme = "README.md"
+keywords = ["hitokoto", "bundle", "parser", "streaming", "json"]
+categories = ["parser-implementations", "asynchronous"]
+include = ["/src/**", "/examples/stream_*.rs", "/README.md"]
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-publish = false
 
 [features]
 default = ["fs"]
@@ -13,7 +19,7 @@ fs = ["async", "dep:tokio"]
 http = ["async", "dep:reqwest", "dep:url"]
 
 [dependencies]
-hitokoto-bundle-schema = { path = "../bundle-schema", default-features = false }
+hitokoto-bundle-schema = { version = "1.0.0", path = "../bundle-schema", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.11"

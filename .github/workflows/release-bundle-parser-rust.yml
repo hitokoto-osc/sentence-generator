@@ -1,0 +1,105 @@
+name: "[Release] Publish Bundle Parser Rust"
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "bundle-parser-rust-v*"
+permissions:
+  contents: read
+concurrency:
+  group: publish-bundle-crates
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.event_name == 'workflow_dispatch' || !github.event.deleted
+    runs-on: ubuntu-latest
+    outputs:
+      schema: ${{ steps.versions.outputs.schema }}
+      parser: ${{ steps.versions.outputs.parser }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the release ref and package versions
+        id: versions
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          metadata=$(cargo metadata --locked --no-deps --format-version 1)
+          version() {
+            jq -er --arg name "hitokoto-bundle-$1" \
+              '.packages[] | select(.name == $name) | .version' <<< "$metadata"
+          }
+          schema=$(version schema)
+          parser=$(version parser)
+          git merge-base --is-ancestor HEAD "origin/$DEFAULT_BRANCH"
+          if [[ $GITHUB_REF == refs/tags/* ]]; then
+            [[ $GITHUB_REF_NAME == "bundle-parser-rust-v$parser" ]]
+          else
+            [[ $GITHUB_EVENT_NAME == workflow_dispatch && $GITHUB_REF == "refs/heads/$DEFAULT_BRANCH" ]]
+          fi
+          echo "schema=$schema" >> "$GITHUB_OUTPUT"
+          echo "parser=$parser" >> "$GITHUB_OUTPUT"
+      - run: cargo test --locked --all-features -p hitokoto-bundle-schema -p hitokoto-bundle-parser
+      - run: cargo test --locked --no-default-features -p hitokoto-bundle-parser
+      # Cargo stages the unpublished schema in a temporary registry for the parser.
+      - run: cargo package --locked --registry crates-io -p hitokoto-bundle-schema -p hitokoto-bundle-parser
+
+  publish:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish schema before parser and confirm both in the crates.io index
+        shell: bash
+        env:
+          SCHEMA_VERSION: ${{ needs.prepare.outputs.schema }}
+          PARSER_VERSION: ${{ needs.prepare.outputs.parser }}
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          set -euo pipefail
+          index_state() {
+            local code file="$RUNNER_TEMP/$1.index"
+            code=$(curl -sS --retry 3 --max-time 30 -o "$file" -w '%{http_code}' \
+              "https://index.crates.io/hi/to/$1") || return 1
+            case "$code" in
+              404) echo missing ;;
+              200)
+                jq -ers --arg name "$1" --arg version "$2" '
+                  if length == 0 or any(.name != $name or (.vers | type) != "string") then
+                    error("Invalid crate index")
+                  elif any(.vers == $version and .yanked == false) then "published"
+                  elif any(.vers == $version) then error("Version unavailable or yanked")
+                  else "missing" end' "$file" ;;
+              *) echo "::error::Index lookup failed for $1 (HTTP $code)" >&2; return 1 ;;
+            esac
+          }
+          publish() {
+            local state
+            state=$(index_state "$1" "$2")
+            if [[ $state == published ]]; then
+              echo "$1 $2 is already published"
+              return
+            fi
+            : "${CARGO_REGISTRY_TOKEN:?Configure the repository secret CARGO_REGISTRY_TOKEN}"
+            cargo publish --locked --registry crates-io -p "$1"
+            for attempt in {1..30}; do
+              state=$(index_state "$1" "$2")
+              if [[ $state == published ]]; then
+                echo "$1 $2 is visible in the index"
+                return
+              fi
+              echo "Waiting for $1 $2 ($attempt/30)"
+              sleep 10
+            done
+            echo "::error::Timed out waiting for $1 $2 in the index"
+            exit 1
+          }
+          publish hitokoto-bundle-schema "$SCHEMA_VERSION"
+          publish hitokoto-bundle-parser "$PARSER_VERSION"
